@@ -1,0 +1,7 @@
+extends = "deliver.toml"
+
+[[command]]
+name = "All Studio parity gaps have acceptance evidence"
+cmd = ["python3", "tools/check-parity.py", "--release"]
+expect_exit = 0
+timeout_secs = 30

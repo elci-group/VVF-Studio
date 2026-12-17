@@ -1,0 +1,15 @@
+[[file]]
+path = "docs/PARITY-DIRECTIVE.md"
+required = true
+min_size_bytes = 5000
+
+[[file]]
+path = "docs/parity-gaps.json"
+required = true
+forbid_symlinks = true
+
+[[command]]
+name = "Studio parity ledger"
+cmd = ["python3", "tools/check-parity.py"]
+expect_exit = 0
+timeout_secs = 30

@@ -10,5 +10,9 @@
     "rev": "d2952b888ff1514dff94440f4a8607f3b94240ad",
     "package": "vvf-cli",
     "binary": "vvf"
+  },
+  "rugid": {
+    "url": "https://github.com/elci-group/RUGID.git",
+    "rev": "1660da7d0d5ac620ec0935bebbb79aae9e6db97a"
   }
 }
