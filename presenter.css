@@ -54,3 +54,13 @@ dialog label.check{display:flex;gap:8px;align-items:center} .modal-actions{displ
 .shortcut-list dd{margin:0;line-height:1.55}
 .shortcut-list kbd{font:12px var(--mono);padding:1px 5px;border:1px solid #536a7d;border-radius:4px;white-space:nowrap}
 .track-stage .clip:focus-visible{outline:2px solid #fff3ac;outline-offset:-3px}
+
+.timeline .track-stage{touch-action:pan-y}
+.timeline .ruler .track-stage{touch-action:none;cursor:ew-resize}
+.timeline-snap-guide{position:absolute;border-left:1px dashed #b3c9d9;z-index:7;pointer-events:none}
+.timeline-snap-guide span{position:absolute;top:3px;left:5px;padding:3px 6px;border-radius:4px;
+  background:#24374a;color:#fff;white-space:nowrap;font:600 10px var(--mono);}
+.timeline-snap-guide[data-edge=right] span{left:auto;right:5px}
+.timeline-snap-guide[data-snapped=true]{border-left:2px solid #fff3ac}
+.timeline-snap-guide[data-snapped=true] span{background:#fff3ac;color:#18212b}
+button#snap_toggle[aria-pressed=true]{color:var(--accent);border-color:#3a776c}

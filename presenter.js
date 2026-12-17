@@ -63,6 +63,7 @@ window.addEventListener("resize",resize);
 function build(){
   lastPreview=""; lastSourceKey=""; sourcePaint++;
   if(sourceURL){URL.revokeObjectURL(sourceURL);sourceURL=null;}
+  cancelTimelineScrub?.();
   scene.replaceChildren(); scene.setAttribute("aria-label",pageNames[view]+" workspace");
   for(const n of collection.nodes[view]){
     const e=document.createElement(n.kind==="button"?"button":n.kind==="input"?"input":"div");
@@ -74,6 +75,10 @@ function build(){
       if(n.fill==="#54e2c0"||n.fill==="#54E2C0")e.style.color="#071b1d";
       if(n.id.startsWith("nav_")&&n.id.slice(4)===view)e.setAttribute("aria-current","page");
       if(n.id==="keyboard_help"||n.id==="slip_edit"||n.id==="slide_edit")e.setAttribute("aria-haspopup","dialog");
+      if(n.id==="snap_toggle"){
+        e.setAttribute("aria-label","Snap to edit points");
+        e.title="Snap to nearby edit points while scrubbing. Hold Shift to bypass.";
+      }
       e.addEventListener("click",()=>act(n.id));
     }else if(n.kind==="input"){
       e.style.backgroundColor=n.fill||"#101c28";
@@ -172,17 +177,92 @@ function browseTimelineClips(event,host,button){
  }
  if(next&&next!==button)next.focus();
 }
+const SNAP_PIXELS=10;
+let timelineSnap=true,cancelTimelineScrub=null;
+function nearestBoundary(boundaries,raw,pxPerFrame){
+ if(!boundaries.length||!(pxPerFrame>0))return null;
+ let lo=0,hi=boundaries.length;
+ while(lo<hi){const m=(lo+hi)>>1;if(boundaries[m]<raw)lo=m+1;else hi=m;}
+ const earlier=boundaries[lo-1],later=boundaries[lo];
+ const frame=later===undefined||(earlier!==undefined&&raw-earlier<=later-raw+1e-9)?earlier:later;
+ return Math.abs(raw-frame)*pxPerFrame<=SNAP_PIXELS+1e-9?frame:null;
+}
+function setupTimelineScrub(lane,host,total,boundaries){
+ let drag=null;
+ function result(x,bypass){
+   const box=lane.getBoundingClientRect();
+   const raw=Math.max(0,Math.min(state.frames,(x-box.left)/Math.max(1,box.width)*total));
+   const snap=timelineSnap&&!bypass?nearestBoundary(boundaries,raw,box.width/total):null;
+   return {frame:snap??Math.floor(raw),snapped:snap!==null,box};
+ }
+ function preview(x,bypass){
+   if(!drag)return;
+   drag.x=x;
+   const {frame,snapped,box}=result(x,bypass);
+   const area=host.getBoundingClientRect(), guide=drag.guide;
+   guide.dataset.frame=frame;guide.dataset.snapped=snapped;
+   const scale=area.width/Math.max(1,host.offsetWidth);
+   guide.style.left=((box.left-area.left+frame/total*box.width)/scale-host.clientLeft+host.scrollLeft)+"px";
+   guide.style.top=host.scrollTop+"px";
+   guide.style.height=host.clientHeight+"px";
+   guide.firstChild.textContent=(snapped?"Snap · frame ":"Frame ")+frame;
+   guide.dataset.edge=frame/total>.82?"right":"left";
+ }
+ function clear(){
+   if(!drag)return;
+   drag.events.abort();
+   drag.guide.remove();
+   drag=null;
+   if(cancelTimelineScrub===clear)cancelTimelineScrub=null;
+ }
+ lane.addEventListener("pointerdown",event=>{
+   if(cancelTimelineScrub||pending||!state.frames||!event.isPrimary||event.button!==0||event.target.closest("button"))return;
+   event.preventDefault();
+   pause();
+   const guide=document.createElement("div");
+   guide.className="timeline-snap-guide";
+   guide.setAttribute("aria-hidden","true");
+   guide.append(document.createElement("span"));
+   host.append(guide);
+   const events=new AbortController();
+   drag={id:event.pointerId,revision:state.revision,guide,events,x:event.clientX};
+   cancelTimelineScrub=clear;
+   try{lane.setPointerCapture(event.pointerId);}catch{clear();return;}
+   preview(event.clientX,event.shiftKey);
+   const shift=e=>{if(drag&&e.key==="Shift")preview(drag.x,e.shiftKey);};
+   document.addEventListener("keydown",shift,{signal:events.signal});
+   document.addEventListener("keyup",shift,{signal:events.signal});
+   window.addEventListener("blur",clear,{signal:events.signal});
+ });
+ lane.addEventListener("pointermove",event=>{
+   if(drag?.id===event.pointerId)preview(event.clientX,event.shiftKey);
+ });
+ lane.addEventListener("pointerup",event=>{
+   if(drag?.id!==event.pointerId)return;
+   const final=result(event.clientX,event.shiftKey), revision=drag.revision;
+   clear();
+   if(!lane.isConnected||pending||state.revision!==revision)return;
+   tick=final.frame;
+   selectAt(tick);
+   tell("Program position "+tick+" · "+clock(tick)+(final.snapped?" · snapped to edit point":""));
+   draw();
+ });
+ for(const type of ["pointercancel","lostpointercapture"])
+   lane.addEventListener(type,event=>{if(drag?.id===event.pointerId)clear();});
+}
 function drawTimeline(){
  const host=$("timeline_surface");if(!host)return;
  host.classList.add("timeline");host.setAttribute("aria-label","Picture and linked audio timeline");
  host.setAttribute("role","group");
  host.tabIndex=-1;
  const clips=ranges(), total=Math.max(1,state.frames), scroll=host.scrollTop;
+ const boundaries=[...new Set([0,state.frames,...clips.flatMap(c=>[c.at,c.at+c.out-c.in])])].sort((a,b)=>a-b);
  const key=JSON.stringify([state.revision,tick,choice,track,total]);
  if(host.dataset.trackKey===key)return;
  host.dataset.trackKey=key;
  const oldFocus=host.contains(document.activeElement)?document.activeElement.dataset.trackFocus:null;
  const oldClip=oldFocus&&document.activeElement.dataset.clipRow!==undefined;
+ cancelTimelineScrub?.();
  host.replaceChildren();
  const h=(tag,klass,label)=>{const a=document.createElement(tag);a.className=klass;if(label)a.textContent=label;return a;};
  function line(row,isRuler=false){
@@ -194,11 +274,7 @@ function drawTimeline(){
      name.onclick=()=>{track=row;draw();};
    }
    const lane=h("div","track-stage");
-   lane.addEventListener("click",event=>{
-     const rect=lane.getBoundingClientRect();
-     tick=clamp(Math.floor((event.clientX-rect.left)/rect.width*total));
-     pause();selectAt(tick);draw();
-   });
+   setupTimelineScrub(lane,host,total,boundaries);
    if(isRuler&&state.frames){
      const marks=Math.min(5,total);
      for(let i=0;i<marks;i++){
@@ -418,6 +494,7 @@ function draw(){
    project_name:state.project, revision:"REV "+String(state.revision).padStart(3,"0"),
    asset_audio_info:a?(a.audio?"Stereo PCM 48 kHz · follows V1":"Picture only · silence on V1"):"No source",
    monitor_mode:movie?"PROXY":"FRAME",
+   snap_toggle:timelineSnap?"Snap on":"Snap off",
    preview_audio:"Audio follows V1 · upper tracks are picture only",
    preview_status:state.proxy?.status==="ready"?"Ready · playback proxy · "+state.proxy.prepare_seconds.toFixed(2)+" s to build":
       state.proxy?.status==="running"?"Building audible proxy…":state.proxy?.status==="failed"?state.proxy.error:"No proxy for this revision",
@@ -443,6 +520,7 @@ function draw(){
    nodeText(id,text);
  }
  if(view==="edit")nodeText("clip_title",layer?"Selected layer":"Base clip");
+ $("snap_toggle")?.setAttribute("aria-pressed",timelineSnap);
  const receipt=$("export_receipt");
  if(receipt&&!$("download_export")){
    const completed=state.jobs.filter(x=>x.status==="verified").slice(-3).reverse();
@@ -551,6 +629,13 @@ async function act(id, payload){
  }
  if(id==="keyboard_help"){
    if(!$("keyboard_dialog").open)$("keyboard_dialog").showModal();
+   return;
+ }
+ if(id==="snap_toggle"){
+   timelineSnap=!timelineSnap;
+   nodeText("snap_toggle",timelineSnap?"Snap on":"Snap off");
+   $("snap_toggle")?.setAttribute("aria-pressed",timelineSnap);
+   tell(timelineSnap?"Timeline snapping on. Hold Shift to bypass.":"Timeline snapping off.");
    return;
  }
  if(pending||$(id)?.disabled)return;

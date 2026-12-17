@@ -413,6 +413,19 @@ class Project:
                 if op == "append":
                     require(set(command) == {"op", "asset", "in", "out"}, "unexpected command fields")
                     clips.append({k: command[k] for k in ("asset", "in", "out")})
+                elif op == "conform-otio":
+                    require(set(command) == {"op", "graph", "replace_existing", "source_sha256", "plan_sha256"},
+                            "unexpected OTIO conform fields")
+                    require(type(command["replace_existing"]) is bool, "invalid replacement choice")
+                    require(command["replace_existing"] or not (clips or graph.get("layers")),
+                            "the destination already has cuts; explicit replacement is required")
+                    require(all(isinstance(command[k], str) and HASH.fullmatch(command[k])
+                                for k in ("source_sha256", "plan_sha256")), "invalid OTIO conform digest")
+                    graph = command["graph"]
+                    fmt, _ = self.validate(graph)
+                    require(fmt is not None, "OTIO conform is empty")
+                    for aid in sorted({c["asset"] for c in graph["clips"] + graph.get("layers", [])}):
+                        self.checked_path(aid)
                 elif op in {"insert-range", "overwrite-range"}:
                     require(set(command) == {"op", "asset", "in", "out", "at"}, "unexpected command fields")
                     asset = self.asset(command["asset"])

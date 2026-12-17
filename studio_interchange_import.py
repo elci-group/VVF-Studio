@@ -279,6 +279,28 @@ def _read_only_project(root):
         yield project
 
 
+def reviewed_plan(project, document, mapping, source_sha256, map_sha256):
+    report = plan_conform(project, document, mapping, source_sha256)
+    require(isinstance(map_sha256, str) and HASH.fullmatch(map_sha256), "invalid asset map digest")
+    report["asset_map_sha256"] = map_sha256
+    canonical = json.dumps(report, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    report["confirm_sha256"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return report
+
+
+def apply_conform(project, report, confirmation, *, replace_existing=False):
+    require(isinstance(confirmation, str) and HASH.fullmatch(confirmation)
+            and confirmation == report["confirm_sha256"],
+            "reviewed plan changed; make and review a fresh plan")
+    require(report["project_id"] is not None and report["project_id"] == project.project_id,
+            "apply requires a V2 project matching the reviewed plan")
+    result = project.command({
+        "op": "conform-otio", "graph": report["graph"], "replace_existing": replace_existing,
+        "source_sha256": report["source_sha256"], "plan_sha256": confirmation,
+    }, report["expected_revision"], "otio:" + confirmation)
+    return {**report, "applied": True, "committed_revision": result["revision"]}
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
@@ -287,15 +309,27 @@ def main():
     plan.add_argument("project", type=Path)
     plan.add_argument("otio", type=Path)
     plan.add_argument("--asset-map", type=Path, required=True)
+    apply = commands.add_parser("apply")
+    apply.add_argument("project", type=Path)
+    apply.add_argument("otio", type=Path)
+    apply.add_argument("--asset-map", type=Path, required=True)
+    apply.add_argument("--confirm-sha256", required=True, help="confirmation hash from a reviewed plan")
+    apply.add_argument("--replace-existing", action="store_true", help="replace nonempty timeline in one undoable edit")
     args = parser.parse_args()
     try:
         document, digest = read_json(args.otio, MAX_OTIO_BYTES)
         if args.action == "inspect":
             result = inspect_document(document)
         else:
-            mapping, _ = read_json(args.asset_map, MAX_MAP_BYTES)
+            mapping, map_digest = read_json(args.asset_map, MAX_MAP_BYTES)
             with _read_only_project(args.project) as project:
-                result = plan_conform(project, document, mapping, digest)
+                result = reviewed_plan(project, document, mapping, digest, map_digest)
+            if args.action == "apply":
+                require(args.confirm_sha256 == result["confirm_sha256"],
+                        "reviewed plan changed; make and review a fresh plan")
+                with closing(Project(args.project)) as project:
+                    result = apply_conform(project, result, args.confirm_sha256,
+                                           replace_existing=args.replace_existing)
         print(json.dumps(result, sort_keys=True, allow_nan=False))
     except (OSError, sqlite3.Error, ValueError) as exc:
         parser.exit(1, f"Studio conform: {exc}\n")

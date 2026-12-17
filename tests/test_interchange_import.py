@@ -90,6 +90,48 @@ class ConformTests(unittest.TestCase):
         self.assertEqual(plan["source_sha256"], hashlib.sha256(self.otio.read_bytes()).hexdigest())
         self.assertEqual(self.dest.state()["revision"], 0)
 
+    def cli_manifest(self):
+        manifest = self.root / "asset-map.json"
+        manifest.write_text(json.dumps(self.mapping))
+        read = self.cli("plan", self.dest.root, self.otio, "--asset-map", manifest)
+        self.assertEqual(read.returncode, 0, read.stderr.decode())
+        return manifest, json.loads(read.stdout)["confirm_sha256"]
+
+    def test_reviewed_apply_is_one_undoable_native_edit_with_exact_output(self):
+        manifest, confirmation = self.cli_manifest()
+        run = self.cli("apply", self.dest.root, self.otio, "--asset-map", manifest,
+                       "--confirm-sha256", confirmation)
+        self.assertEqual(run.returncode, 0, run.stderr.decode())
+        self.assertEqual(json.loads(run.stdout)["committed_revision"], 1)
+        self.assertEqual(self.dest.state()["graph"], self.source.state()["graph"])
+        for i in range(5):
+            self.assertEqual(self.dest.frame(i), self.source.frame(i))
+        render_audio(self.source, self.source.state()["graph"], self.root/"a.wav")
+        render_audio(self.dest, self.dest.state()["graph"], self.root/"b.wav")
+        self.assertEqual((self.root/"a.wav").read_bytes(), (self.root/"b.wav").read_bytes())
+        self.dest.command({"op":"undo"}, 1, "undo")
+        self.assertEqual(self.dest.state()["graph"], {"clips":[]})
+        self.dest.command({"op":"redo"}, 2, "redo")
+        self.assertEqual(self.dest.state()["graph"], self.source.state()["graph"])
+
+    def test_apply_refuses_changed_map_stale_review_and_unapproved_replacement(self):
+        manifest, confirmation = self.cli_manifest()
+        def apply(value,*flags):
+            return self.cli("apply", self.dest.root, self.otio, "--asset-map", manifest,
+                            "--confirm-sha256",value,*flags)
+        manifest.write_text(json.dumps(self.mapping,indent=2))
+        self.assertNotEqual(apply(confirmation).returncode,0)
+        self.assertEqual(self.dest.state()["revision"],0)
+        self.dest.command({"op":"append","asset":self.b,"in":0,"out":1},0,"prior")
+        self.assertNotEqual(apply(confirmation).returncode,0)
+        manifest, confirmation = self.cli_manifest()
+        self.assertNotEqual(apply(confirmation).returncode,0)
+        self.assertEqual(self.dest.state()["revision"],1)
+        good=apply(confirmation,"--replace-existing")
+        self.assertEqual(good.returncode,0,good.stderr.decode())
+        self.dest.command({"op":"undo"},2,"undo-existing")
+        self.assertEqual(self.dest.state()["graph"]["clips"],[{"asset":self.b,"in":0,"out":1}])
+
     def test_asset_map_requires_every_slot_without_extra_or_unknown_id(self):
         for mapping in ({"V1:0": self.a}, {**self.mapping,"unused":self.a}):
             with self.assertRaisesRegex(StudioError, "exactly the listed"):

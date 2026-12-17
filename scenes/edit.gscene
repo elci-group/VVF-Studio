@@ -75,8 +75,9 @@
     @button delete_layer { position: (1266, 489, 0); extent: (145, 34, 0); fill: #66343E; text: "Remove layer"; text-size: 14 }
     @cell layer_scope { position: (1113, 533, 0); extent: (298, 35, 0); fill: #9FAEC1; text: "Upper layers replace picture only."; text-size: 13 }
     @cell timeline_pane { position: (12, 593, 0); extent: (1416, 254, 0); fill: #131922 }
-    @cell timeline_title { position: (28, 601, 0); extent: (141, 36, 0); fill: #EFF4FA; text: "Timeline"; text-size: 17 }
-    @cell duration { position: (168, 601, 0); extent: (123, 36, 0); fill: #54E2C0; text: "0 frames"; text-size: 14 }
+    @cell timeline_title { position: (28, 601, 0); extent: (92, 36, 0); fill: #EFF4FA; text: "Timeline"; text-size: 17 }
+    @cell duration { position: (128, 601, 0); extent: (85, 36, 0); fill: #54E2C0; text: "0 frames"; text-size: 14 }
+    @button snap_toggle { position: (219, 601, 0); extent: (74, 35, 0); fill: #233143; text: "Snap on"; text-size: 12 }
     @button slip_edit { position: (299, 601, 0); extent: (98, 35, 0); fill: #233143; text: "Slip V1 clip"; text-size: 13 }
     @button slide_edit { position: (403, 601, 0); extent: (100, 35, 0); fill: #233143; text: "Slide V1 clip"; text-size: 13 }
     @button roll_back { position: (510, 601, 0); extent: (115, 35, 0); fill: #233143; text: "Roll earlier"; text-size: 13 }

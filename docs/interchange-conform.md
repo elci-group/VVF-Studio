@@ -63,3 +63,24 @@ python3 -m venv ./otio-trial-venv
 It reads the Studio export through the official library, independently
 checks track/source positions, rewrites and conforms that export, then
 constructs a second test timeline without using Studio's exporter.
+
+## Apply a reviewed cut list
+
+For a V2 destination, review the `plan` JSON and copy its
+`confirm_sha256` into:
+
+```sh
+python3 studio_interchange_import.py apply ./my-edit ./timeline.otio \
+  --asset-map ./slots.json --confirm-sha256 HASH_FROM_REVIEWED_PLAN
+```
+
+Studio recalculates the plan from the source bytes, asset-map bytes,
+verified assets, destination identity and current revision. Any change
+invalidates the confirmation. It refuses to modify a nonempty timeline
+unless you pass `--replace-existing`. A successful conform is one edit
+in the existing undo/redo history. Only Studio's flat, frame-aligned
+picture and linked audio subset is supported; no remote references
+are opened.
+
+The read-only `inspect` and `plan` commands don't modify a project.
+Applying is explicit and must not be confused with their output.

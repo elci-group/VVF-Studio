@@ -146,6 +146,7 @@ class Workspace:
         self.lock=threading.RLock()
         self.decode_slots=threading.BoundedSemaphore(1)
         self.source_slot=threading.BoundedSemaphore(1)
+        self.waveform_slot=threading.BoundedSemaphore(1)
         self.source_cache=None
         self.jobs={}
         self.recent=deque(maxlen=16)
@@ -216,6 +217,15 @@ class Workspace:
                 self.cache=key,png
             return png
         finally: self.decode_slots.release()
+
+    def waveform(self, revision, start, end, bins):
+        from studio_waveform import timeline_waveform
+        require(self.waveform_slot.acquire(blocking=False), "Waveform worker busy; retry")
+        try:
+            with self.project() as p:
+                return timeline_waveform(p, revision, start, end, bins)
+        finally:
+            self.waveform_slot.release()
 
     def source_frame(self, asset, tick):
         # Keyed by immutable source, not by program revision. A cache hit
@@ -448,6 +458,13 @@ def make_server(work, collection, port, *, recovery_only=False):
                     q=parse_qs(parsed.query,max_num_fields=4)
                     require(set(q)=={"revision","tick"} and all(len(a)==1 for a in q.values()),"Invalid frame request")
                     self.reply(200,work.frame(int(q["revision"][0]),int(q["tick"][0])),"image/png")
+                elif parsed.path=="/waveform":
+                    self.allowed(True)
+                    q=parse_qs(parsed.query,max_num_fields=4,strict_parsing=True)
+                    keys=("revision","start","end","bins")
+                    require(set(q)==set(keys) and all(len(q[k])==1 and
+                        re.fullmatch(r"[0-9]{1,10}",q[k][0]) for k in keys),"Invalid waveform request")
+                    self.reply(200,work.waveform(*(int(q[k][0]) for k in keys)))
                 elif parsed.path=="/source-frame":
                     q=parse_qs(parsed.query,max_num_fields=4)
                     require(set(q)=={"asset","tick"} and all(len(a)==1 for a in q.values()),"Invalid source request")

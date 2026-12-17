@@ -143,3 +143,16 @@ treats the slide as one edit.
 The CLI command JSON is `{"op":"slide","clip":1,"delta":2}`. The V1 clip
 index is zero-based. Run `python slide_trim_browser_trial.py` with the same
 `GOYA_STUDIO_BIN` and `CHROMIUM` settings as for the keyboard trial.
+
+### Snap a scrub to a nearby edit
+
+With **Snap on**, drag in the frame ruler or an empty picture lane. Within
+10 screen pixels, the nearest V1 cut or upper clip boundary gets a warm
+guide and exact target frame; an exact tie goes to the earlier boundary.
+Hold **Shift** during the drag to temporarily use the raw frame, or switch
+**Snap off** for all scrubbing. Releasing moves the Program playhead.
+A preview does not edit the project or add anything to Undo. Keyboard
+frame stepping, direct frame entry and clip selection remain exact.
+
+Run `python timeline_snap_browser_trial.py` with the same `GOYA_STUDIO_BIN`
+and `CHROMIUM` settings as for the keyboard trial.
