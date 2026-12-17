@@ -35,6 +35,8 @@ Open the loopback address printed in the terminal. Omit `--create` to reopen a p
 
 This is a local preview, not a fully native Goya editor or a real-time exact 4K qualification. Independent audio tracks, advanced mixing and HDR are outside this build. The verified master preserves the **edited, normalised** picture and PCM, not the original camera container. The MP4 is lossy.
 
+A static, non-functional PS4 preview of the editor screen can be built with Paella; see [ps4/editor-preview](ps4/editor-preview/README.md).
+
 ## Development checks
 
 ```sh

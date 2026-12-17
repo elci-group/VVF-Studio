@@ -1,0 +1,7 @@
+# Written by paella on first publication. Identity changes need
+# `paella build --migrate-identity`; never edit this to dodge the check.
+schema = "paella-identity/1"
+content_id = "IV0000-VVFS00001_00-VVFSTUDIOPREVIEW"
+title_id = "VVFS00001"
+first_build_id = "20261217T142514Z-e1ec9007"
+recorded_at = "2026-12-17T14:25:19.382Z"

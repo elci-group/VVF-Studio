@@ -5,3 +5,4 @@ __pycache__/
 evidence/
 *.sqlite3
 *.sqlite3-*
+ps4/editor-preview/dist/
