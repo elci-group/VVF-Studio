@@ -206,7 +206,7 @@
     "capability": "Timeline navigation, trimming feedback, waveforms, thumbnails and responsive scrub",
     "acceptance": "Replay measured interactions on long timelines; publish p50/p95 input latency, waveform and thumbnail cold/warm costs.",
     "status": "partial",
-    "evidence": "docs/waveform.md",
+    "evidence": "docs/waveform-edit.md",
     "owner": "Product design"
   },
   {

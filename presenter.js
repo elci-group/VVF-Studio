@@ -61,6 +61,7 @@ function resize(){
 }
 window.addEventListener("resize",resize);
 function build(){
+  window.StudioA1Waveform?.detach();
   lastPreview=""; lastSourceKey=""; sourcePaint++;
   if(sourceURL){URL.revokeObjectURL(sourceURL);sourceURL=null;}
   cancelTimelineScrub?.();
@@ -406,6 +407,7 @@ function drawTimeline(){
    audioLane.append(block);
  }
  audioRow.append(audioName,audioLane);host.append(audioRow);
+ window.StudioA1Waveform?.mount(audioRow,state,tick,token);
  host.scrollTop=scroll;
  const buttons=[...host.querySelectorAll("button")];
  const clipButtons=buttons.filter(b=>b.dataset.clipRow!==undefined);

@@ -473,7 +473,7 @@ def make_server(work, collection, port, *, recovery_only=False):
                     html=(ROOT/"presenter.html").read_text().replace("STUDIO_SESSION_TOKEN",token)
                     self.reply(200,html.encode(),"text/html; charset=utf-8",
                                {"Set-Cookie":f"{self.cookie_name()}={token}; HttpOnly; SameSite=Strict; Path=/"})
-                elif parsed.path in {"/presenter.js","/presenter.css"}:
+                elif parsed.path in {"/presenter.js","/presenter.css","/studio-waveform-ui.js","/studio-waveform-ui.css"}:
                     self.reply(200,(ROOT/parsed.path[1:]).read_bytes(),
                                "text/javascript" if parsed.path.endswith(".js") else "text/css")
                 elif parsed.path=="/collection": self.reply(200,collection)

@@ -1,0 +1,13 @@
+.audio-row:has(.a1-waveform){grid-template-rows:25px auto}
+.audio-row:has(.a1-waveform)>.track-name{grid-row:1 / span 2}
+.a1-waveform{grid-column:2;grid-row:2;min-width:0;padding:2px 6px 4px;color:#c3dfd5;background:#111e23;border-top:1px solid #263d43}
+.a1-wave-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:1px 9px;min-width:0;font:10px/1.3 var(--mono,monospace)}
+.a1-wave-status,.a1-wave-range{min-width:0;overflow-wrap:anywhere}
+.a1-wave-range{color:#9db7ba}
+.a1-waveform[data-state="stale"] .a1-wave-status,.a1-waveform[data-state="unavailable"] .a1-wave-status{color:#f2c689}
+.a1-wave-plot{display:grid;grid-template-columns:14px minmax(0,1fr);align-items:stretch;height:29px;overflow:hidden}
+.a1-wave-labels{display:grid;grid-template-rows:1fr 1fr;place-items:center;color:#8fb6b5;font:9px/1 var(--mono,monospace)}
+.a1-wave-plot svg{display:block;width:100%;height:100%;overflow:hidden;background:linear-gradient(to bottom,transparent 24%,#2b4248 24%,#2b4248 26%,transparent 26%,transparent 74%,#2b4248 74%,#2b4248 76%,transparent 76%),#0e191d}
+.a1-wave-plot path{fill:none;stroke-width:1.05;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.a1-wave-left{stroke:#70e1bd}.a1-wave-right{stroke:#7ec2db}
+.a1-waveform[data-state="silent"] .a1-wave-plot path{stroke:#618286}
