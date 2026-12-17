@@ -1,0 +1,75 @@
+{
+  "fixture": "UVG-VCM Highway real footage",
+  "source_pixel_scope": "fixed VVF encoded from normalized RGB8; not YUV or sensor original",
+  "picture_dimensions": [
+    3840,
+    2160
+  ],
+  "timeline_indices": [
+    0,
+    1
+  ],
+  "n0_rgb8_oracle_exact": true,
+  "logical_cpu": 0,
+  "native_reference_two_pass_ns": 85152070176,
+  "native_each_ns": [
+    41731931796,
+    43420138380
+  ],
+  "raster_cache_payload_bytes": 49766400,
+  "raster_cache_build_ns": 36412611243,
+  "raster_cache_two_reads_ns": 13891,
+  "raster_cache_all_in_ns": 36412625134,
+  "gbr_window_prepare_ns": 18403624748,
+  "gbr_window_proof": {
+    "admitted": false,
+    "reason": "recipe failed exact comparison",
+    "native_bytes": 24883200,
+    "compared_bytes": 24883200,
+    "retained_seed_bytes": 0,
+    "native_ns": 18349702170,
+    "verify_ns": 45318137
+  },
+  "gbr_uses": [
+    false,
+    false
+  ],
+  "gbr_fallback_two_reads_ns": 77218496413,
+  "gbr_all_in_ns": 95622121161,
+  "per_frame_independent_admission_and_rejection": [
+    {
+      "frame": 0,
+      "paired_RGB8_sha256": "f495ac28a92d73011413fd7a927023989b40ab3bfe2e876cb7d54d260281f90f",
+      "engine_proof_ns": 19966582280,
+      "engine_report": {
+        "admitted": false,
+        "reason": "recipe failed exact comparison",
+        "native_bytes": 24883200,
+        "compared_bytes": 24883200,
+        "retained_seed_bytes": 0,
+        "native_ns": 19956258985,
+        "verify_ns": 9526712
+      },
+      "two_row_rejection_check_bytes_upper_bound": 23040,
+      "post_decode_20_repeat_two_row_witness_ns": 29684,
+      "post_decode_20_repeat_full_candidate_ns": 62584262
+    },
+    {
+      "frame": 1,
+      "paired_RGB8_sha256": "98d311859a77081e87bb85dc6008b952d2f28d3beb9d8c6265bfbc5219112b16",
+      "engine_proof_ns": 21700321967,
+      "engine_report": {
+        "admitted": false,
+        "reason": "recipe failed exact comparison",
+        "native_bytes": 24883200,
+        "compared_bytes": 24883200,
+        "retained_seed_bytes": 0,
+        "native_ns": 21693407241,
+        "verify_ns": 6310605
+      },
+      "two_row_rejection_check_bytes_upper_bound": 23040,
+      "post_decode_20_repeat_two_row_witness_ns": 29974,
+      "post_decode_20_repeat_full_candidate_ns": 67805429
+    }
+  ]
+}

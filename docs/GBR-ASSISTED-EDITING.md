@@ -87,3 +87,24 @@ This feature uses deterministic GBR-style recipes, not a model or the
 research Rust verifier on the live path. The audited upstream GBR-E
 contract tests passed in a separate offline dependency resolution, not
 against the exact official dependency lock, and are not an adoption gate.
+
+## Real 4K check
+
+[UVG-VCM Highway View results](evidence/gbr-preview/uvg-highway-4k.md)
+([machine-readable receipt](evidence/gbr-preview/uvg-highway-4k.json)):
+neither tested frame had an exact eligible recipe. On a single CPU,
+two pair replays took **95.62 s** via GBR (including proof and native
+fallback) versus **85.15 s** natively. An exact raster cache, including
+population, took **36.41 s** and retained about **47.5 MiB** of RGB.
+Every frame matched the normalized RGB8 reference exactly. This is a
+limited host test, not a result on low-end hardware. Keep GBR opt-in;
+use exact caching or editing proxies for ordinary footage before
+considering broader GBR admission.
+
+Run the fixture benchmark by passing the work directory used by
+the Highway View playback test (containing `edit/` and `highway.rgbv`),
+the pinned native VVF executable, and an output receipt path:
+
+```sh
+python3 bench_gbr_real.py UVG_WORKDIR /path/to/vvf benchmark-uvg4k.json
+```
