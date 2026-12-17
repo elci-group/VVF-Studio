@@ -1,0 +1,59 @@
+// Key rows bind an input chord and describe the same action in help. Mod means Ctrl or Command.
+@ontology studio_keyboard_dialog {
+  @state { command: text = "" session; }
+  @cell keyboard_panel { extent: (560, 820, 0); fill: #142232
+    @cell keyboard_title { position: (18, 12, 0); extent: (524, 30, 0); text: "Edit keyboard shortcuts"; text-size: 23 }
+    @cell keyboard_intro { position: (18, 48, 0); extent: (524, 31, 0); text: "Tab to a monitor or timeline clip to direct editing shortcuts there."; text-size: 14 }
+    @cell title_source { position: (18, 86, 0); extent: (524, 23, 0); text: "Source monitor"; text-size: 16 }
+    @button key_source_0 { position: (18, 111, 0); extent: (524, 21, 0); text: "Step backward one source frame"; text-size: 13; @iden { label: "ArrowLeft"; } }
+    @button key_source_1 { position: (18, 134, 0); extent: (524, 21, 0); text: "Step forward one source frame"; text-size: 13; @iden { label: "ArrowRight"; } }
+    @button key_source_2 { position: (18, 157, 0); extent: (524, 21, 0); text: "Mark Source In"; text-size: 13; @iden { label: "I"; } }
+    @button key_source_3 { position: (18, 180, 0); extent: (524, 21, 0); text: "Mark Source Out"; text-size: 13; @iden { label: "O"; } }
+    @cell title_program { position: (18, 207, 0); extent: (524, 23, 0); text: "Program monitor"; text-size: 16 }
+    @button key_program_0 { position: (18, 232, 0); extent: (524, 21, 0); text: "Step backward one timeline frame"; text-size: 13; @iden { label: "ArrowLeft"; } }
+    @button key_program_1 { position: (18, 255, 0); extent: (524, 21, 0); text: "Step forward one timeline frame"; text-size: 13; @iden { label: "ArrowRight"; } }
+    @button key_program_2 { position: (18, 278, 0); extent: (524, 21, 0); text: "Trim the selected clip from the playhead"; text-size: 13; @iden { label: "I"; } }
+    @button key_program_3 { position: (18, 301, 0); extent: (524, 21, 0); text: "Trim the selected clip through the playhead"; text-size: 13; @iden { label: "O"; } }
+    @button key_program_4 { position: (18, 324, 0); extent: (524, 21, 0); text: "Play or pause"; text-size: 13; @iden { label: "Space"; } }
+    @cell title_timeline { position: (18, 351, 0); extent: (524, 23, 0); text: "Timeline clip"; text-size: 16 }
+    @button key_timeline_0 { position: (18, 376, 0); extent: (524, 21, 0); text: "Focus previous clip on the same track"; text-size: 13; @iden { label: "ArrowLeft"; } }
+    @button key_timeline_1 { position: (18, 399, 0); extent: (524, 21, 0); text: "Focus next clip on the same track"; text-size: 13; @iden { label: "ArrowRight"; } }
+    @button key_timeline_2 { position: (18, 422, 0); extent: (524, 21, 0); text: "Focus nearest clip on the track above"; text-size: 13; @iden { label: "ArrowUp"; } }
+    @button key_timeline_3 { position: (18, 445, 0); extent: (524, 21, 0); text: "Focus nearest clip on the track below"; text-size: 13; @iden { label: "ArrowDown"; } }
+    @button key_timeline_4 { position: (18, 468, 0); extent: (524, 21, 0); text: "Focus first clip on the same track"; text-size: 13; @iden { label: "Home"; } }
+    @button key_timeline_5 { position: (18, 491, 0); extent: (524, 21, 0); text: "Focus last clip on the same track"; text-size: 13; @iden { label: "End"; } }
+    @cell title_edit { position: (18, 518, 0); extent: (524, 23, 0); text: "Across Edit"; text-size: 16 }
+    @button key_edit_0 { position: (18, 543, 0); extent: (524, 21, 0); text: "Mark Source In"; text-size: 13; @iden { label: "Shift+I"; } }
+    @button key_edit_1 { position: (18, 566, 0); extent: (524, 21, 0); text: "Mark Source Out"; text-size: 13; @iden { label: "Shift+O"; } }
+    @button key_edit_2 { position: (18, 589, 0); extent: (524, 21, 0); text: "Insert the source range on V1"; text-size: 13; @iden { label: ","; } }
+    @button key_edit_3 { position: (18, 612, 0); extent: (524, 21, 0); text: "Overwrite the source range on V1"; text-size: 13; @iden { label: "."; } }
+    @button key_edit_4 { position: (18, 635, 0); extent: (524, 21, 0); text: "Split the selected clip or layer"; text-size: 13; @iden { label: "S"; } }
+    @button key_edit_5 { position: (18, 658, 0); extent: (524, 21, 0); text: "Undo the last edit"; text-size: 13; @iden { label: "Mod+Z"; } }
+    @button key_edit_6 { position: (18, 681, 0); extent: (524, 21, 0); text: "Redo the last undone edit"; text-size: 13; @iden { label: "Mod+Shift+Z"; } }
+    @cell keyboard_extra { position: (18, 708, 0); extent: (524, 37, 0); text: "Enter or Space selects a focused clip. Hold Shift while dragging the ruler to bypass snapping."; text-size: 13 }
+    @button keyboard_close { position: (418, 763, 0); extent: (124, 40, 0); text: "Close"; text-size: 14; fill: #24384B }
+  }
+  @interaction bind_key_source_0 { id: "studio.keyboard.key_source_0"; trigger: button.key_source_0.activate; class: D1; state { write command: text; } input { } set command = "source_previous"; }
+  @interaction bind_key_source_1 { id: "studio.keyboard.key_source_1"; trigger: button.key_source_1.activate; class: D1; state { write command: text; } input { } set command = "source_next"; }
+  @interaction bind_key_source_2 { id: "studio.keyboard.key_source_2"; trigger: button.key_source_2.activate; class: D1; state { write command: text; } input { } set command = "source_mark_in"; }
+  @interaction bind_key_source_3 { id: "studio.keyboard.key_source_3"; trigger: button.key_source_3.activate; class: D1; state { write command: text; } input { } set command = "source_mark_out"; }
+  @interaction bind_key_program_0 { id: "studio.keyboard.key_program_0"; trigger: button.key_program_0.activate; class: D1; state { write command: text; } input { } set command = "previous"; }
+  @interaction bind_key_program_1 { id: "studio.keyboard.key_program_1"; trigger: button.key_program_1.activate; class: D1; state { write command: text; } input { } set command = "next"; }
+  @interaction bind_key_program_2 { id: "studio.keyboard.key_program_2"; trigger: button.key_program_2.activate; class: D1; state { write command: text; } input { } set command = "trim_begin"; }
+  @interaction bind_key_program_3 { id: "studio.keyboard.key_program_3"; trigger: button.key_program_3.activate; class: D1; state { write command: text; } input { } set command = "trim_end"; }
+  @interaction bind_key_program_4 { id: "studio.keyboard.key_program_4"; trigger: button.key_program_4.activate; class: D1; state { write command: text; } input { } set command = "play_toggle"; }
+  @interaction bind_key_timeline_0 { id: "studio.keyboard.key_timeline_0"; trigger: button.key_timeline_0.activate; class: D1; state { write command: text; } input { } set command = "clip_focus_left"; }
+  @interaction bind_key_timeline_1 { id: "studio.keyboard.key_timeline_1"; trigger: button.key_timeline_1.activate; class: D1; state { write command: text; } input { } set command = "clip_focus_right"; }
+  @interaction bind_key_timeline_2 { id: "studio.keyboard.key_timeline_2"; trigger: button.key_timeline_2.activate; class: D1; state { write command: text; } input { } set command = "clip_focus_up"; }
+  @interaction bind_key_timeline_3 { id: "studio.keyboard.key_timeline_3"; trigger: button.key_timeline_3.activate; class: D1; state { write command: text; } input { } set command = "clip_focus_down"; }
+  @interaction bind_key_timeline_4 { id: "studio.keyboard.key_timeline_4"; trigger: button.key_timeline_4.activate; class: D1; state { write command: text; } input { } set command = "clip_focus_first"; }
+  @interaction bind_key_timeline_5 { id: "studio.keyboard.key_timeline_5"; trigger: button.key_timeline_5.activate; class: D1; state { write command: text; } input { } set command = "clip_focus_last"; }
+  @interaction bind_key_edit_0 { id: "studio.keyboard.key_edit_0"; trigger: button.key_edit_0.activate; class: D1; state { write command: text; } input { } set command = "source_mark_in"; }
+  @interaction bind_key_edit_1 { id: "studio.keyboard.key_edit_1"; trigger: button.key_edit_1.activate; class: D1; state { write command: text; } input { } set command = "source_mark_out"; }
+  @interaction bind_key_edit_2 { id: "studio.keyboard.key_edit_2"; trigger: button.key_edit_2.activate; class: D1; state { write command: text; } input { } set command = "insert_range"; }
+  @interaction bind_key_edit_3 { id: "studio.keyboard.key_edit_3"; trigger: button.key_edit_3.activate; class: D1; state { write command: text; } input { } set command = "overwrite_range"; }
+  @interaction bind_key_edit_4 { id: "studio.keyboard.key_edit_4"; trigger: button.key_edit_4.activate; class: D1; state { write command: text; } input { } set command = "split_selection"; }
+  @interaction bind_key_edit_5 { id: "studio.keyboard.key_edit_5"; trigger: button.key_edit_5.activate; class: D1; state { write command: text; } input { } set command = "undo"; }
+  @interaction bind_key_edit_6 { id: "studio.keyboard.key_edit_6"; trigger: button.key_edit_6.activate; class: D1; state { write command: text; } input { } set command = "redo"; }
+  @interaction bind_keyboard_close { id: "studio.keyboard.keyboard_close"; trigger: button.keyboard_close.activate; class: D1; state { write command: text; } input { } set command = "keyboard_close"; }
+}

@@ -98,6 +98,26 @@ class ProTests(unittest.TestCase):
                 with self.assertRaisesRegex(StudioError, "invalid control or capability"):
                     load_collection(root=isolated, goya=os.environ["GOYA_STUDIO_BIN"])
 
+    def test_keyboard_scene_cannot_duplicate_a_key_or_expand_scope(self):
+        import shutil
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as d:
+            isolated = Path(d)
+            shutil.copy(root / "collection.ggm.json", isolated)
+            shutil.copytree(root / "scenes", isolated / "scenes")
+            scene = isolated / "scenes/keyboard-dialog.gscene"
+            original = scene.read_text()
+            for old, new, error in (
+                ('label: "ArrowLeft"', 'label: "ArrowRight"', "duplicate Studio shortcut"),
+                ('label: "ArrowLeft"', 'label: "Ctrl+Anything"', "Invalid or duplicate"),
+                ('set command = "source_previous"', 'set command = "render"', "Invalid shortcut capability"),
+                ('set command = "clip_focus_left"', 'set command = "trim_begin"', "Invalid shortcut capability"),
+            ):
+                with self.subTest(new=new):
+                    scene.write_text(original.replace(old, new, 1))
+                    with self.assertRaisesRegex(StudioError, error):
+                        load_collection(root=isolated, goya=os.environ["GOYA_STUDIO_BIN"])
+
     def test_path_policy(self):
         for q in ('../../master.vvf','file:///v.vvf','/v.vvf','x.vvf\n','x..vvf','.bin','a/b.vvf'):
             with self.assertRaises(StudioError): filename(q)

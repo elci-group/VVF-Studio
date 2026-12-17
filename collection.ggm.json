@@ -9,6 +9,11 @@
     "deliver": "scenes/deliver.gscene",
     "operations": "scenes/operations.gscene"
   },
+  "keyboard_dialog": {
+    "width": 560,
+    "height": 820,
+    "scene": "scenes/keyboard-dialog.gscene"
+  },
   "marker_dialog": {
     "width": 520,
     "height": 505,

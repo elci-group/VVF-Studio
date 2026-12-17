@@ -116,7 +116,7 @@ function build(){
       e.tabIndex=0;
       e.setAttribute("role","group");
       e.setAttribute("aria-label",source?"Source monitor":"Program monitor");
-      e.setAttribute("aria-keyshortcuts",source?"ArrowLeft ArrowRight I O":"ArrowLeft ArrowRight I O Space");
+      e.setAttribute("aria-keyshortcuts",keyboardLabels(source?"source":"program"));
     }
     if(n.id==="destination_detail")e.setAttribute("aria-live","polite");
     if(n.id==="roll_back"||n.id==="roll_forward")e.setAttribute("aria-describedby","roll_detail");
@@ -171,21 +171,21 @@ function setTimelineFocus(host,button){
 }
 function browseTimelineClips(event,host,button){
  if(event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
- const key=event.key;
- if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(key))return;
+ const action=keyboardBinding("timeline",keyChord(event));
+ if(!action)return;
  event.preventDefault();
  const all=[...host.querySelectorAll("button[data-clip-row]")];
  const row=Number(button.dataset.clipRow);
  const start=b=>Number(b.dataset.clipStart);
  const byStart=(a,b)=>start(a)-start(b);
  let next;
- if(key==="ArrowLeft"||key==="ArrowRight"||key==="Home"||key==="End"){
+ if(["clip_focus_left","clip_focus_right","clip_focus_first","clip_focus_last"].includes(action)){
    const lane=all.filter(b=>Number(b.dataset.clipRow)===row).sort(byStart);
    const i=lane.indexOf(button);
-   next=key==="Home"?lane[0]:key==="End"?lane.at(-1):lane[i+(key==="ArrowLeft"?-1:1)];
+   next=action==="clip_focus_first"?lane[0]:action==="clip_focus_last"?lane.at(-1):lane[i+(action==="clip_focus_left"?-1:1)];
  }else{
    const rows=[...new Set(all.map(b=>Number(b.dataset.clipRow)))].sort((a,b)=>b-a);
-   const target=rows[rows.indexOf(row)+(key==="ArrowUp"?-1:1)];
+   const target=rows[rows.indexOf(row)+(action==="clip_focus_up"?-1:1)];
    const when=start(button);
    const distance=b=>Math.max(0,start(b)-when,when-Number(b.dataset.clipLast));
    next=all.filter(b=>Number(b.dataset.clipRow)===target)
@@ -385,7 +385,7 @@ function drawTimeline(){
      const name=clipName(c);
      b.setAttribute("aria-label",name);
      b.setAttribute("aria-describedby","timeline_keyboard_hint");
-     b.setAttribute("aria-keyshortcuts","ArrowLeft ArrowRight ArrowUp ArrowDown Home End Enter Space");
+     b.setAttribute("aria-keyshortcuts",keyboardLabels("timeline")+" Enter Space");
      b.setAttribute("aria-pressed",choice?.group===c.group&&choice?.index===c.index);
      b.dataset.trackFocus=clipFocusKey(c);
      b.dataset.clipRow=c.track;
@@ -1087,7 +1087,12 @@ $("import_dialog").addEventListener("close",async()=>{
  }catch(e){tell(e.message);}
  finally{pending=false;draw();}
 });
-$("keyboard_dialog").addEventListener("close",()=>{$("keyboard_help")?.focus({preventScroll:true});});
+$("keyboard_dialog").addEventListener("close",()=>{
+ // showModal restores the prior focus. Only intervene if the browser lost it;
+ // a delayed close event must not steal focus from the next editing action.
+ if(document.activeElement===document.body||$("keyboard_dialog").contains(document.activeElement))
+   $("keyboard_help")?.focus({preventScroll:true});
+});
 $("slip_dialog").addEventListener("close",()=>{
  const draft=slipDraft, delta=readSlipDelta();
  slipDraft=null;
@@ -1219,29 +1224,68 @@ $("marker_form").addEventListener("submit",event=>{
 });
 $("marker_dialog").addEventListener("cancel",event=>{if(markerBusy)event.preventDefault();});
 $("marker_dialog").addEventListener("close",()=>{$("timeline_markers")?.focus({preventScroll:true});});
+// DOM and OS key semantics are adapters; only Goya-compiled rows route commands.
+function keyChord(event){
+ if(event.altKey)return "";
+ const key=event.key===" "?"Space":event.key?.length===1?event.key.toUpperCase():event.key;
+ return (event.ctrlKey||event.metaKey?"Mod+":"")+(event.shiftKey?"Shift+":"")+(key||"");
+}
+function keyboardBinding(scope,chord){
+ const bindings=collection?.keyboard_dialog.groups[scope];
+ return bindings&&Object.hasOwn(bindings,chord)?bindings[chord].action:null;
+}
+function keyboardLabels(scope){
+ const keys=Object.keys(collection.keyboard_dialog.groups[scope]);
+ return keys.flatMap(k=>k.includes("Mod+")?[k.replace("Mod+","Control+"),k.replace("Mod+","Meta+")]:[k]).join(" ");
+}
+function buildKeyboardDialog(){
+ const dlg=$("keyboard_dialog"), cfg=collection.keyboard_dialog;
+ const nodes=Object.fromEntries(cfg.nodes.map(n=>[n.id,n]));
+ const make=(tag,id)=>{
+   const n=nodes[id], e=document.createElement(tag);
+   e.id=id;e.textContent=n.text;
+   e.style.fontSize=n.size+"px";
+   return e;
+ };
+ const details=document.createElement("div");
+ details.className="shortcut-list";
+ for(const title of cfg.nodes.filter(n=>n.id.startsWith("title_")).sort((a,b)=>a.y-b.y)){
+   const scope=title.id.slice(6), byKey=cfg.groups[scope];
+   const section=document.createElement("section"), list=document.createElement("dl");
+   section.append(make("h2","title_"+scope));
+   for(const n of Object.values(byKey).sort((a,b)=>a.y-b.y)){
+     const chord=n.label;
+     const row=document.createElement("div"),key=document.createElement("dt");
+     const kbd=document.createElement("kbd"),meaning=document.createElement("dd");
+     kbd.textContent=chord.replace("Mod+","Ctrl / Cmd + ");
+     meaning.textContent=n.text;
+     key.append(kbd);row.append(key,meaning);list.append(row);
+   }
+   section.append(list);details.append(section);
+ }
+ const controls=document.createElement("div"), close=make("button","keyboard_close");
+ close.type="button";close.autofocus=true;
+ close.addEventListener("click",()=>{if(nodes.keyboard_close.action==="keyboard_close")dlg.close();});
+ controls.className="modal-actions";controls.append(close);
+ dlg.style.setProperty("--keyboard-width",cfg.width+"px");
+ dlg.replaceChildren(make("h1","keyboard_title"),make("p","keyboard_intro"),
+   details,make("p","keyboard_extra"),controls);
+}
 document.addEventListener("keydown",event=>{
- if(event.defaultPrevented||event.isComposing||view!=="edit"||$("import_dialog").open||$("keyboard_dialog").open||$("slip_dialog").open||$("marker_dialog").open)return;
+ if(event.defaultPrevented||event.isComposing||event.repeat||view!=="edit"||document.querySelector("dialog[open]"))return;
  const target=event.target;
  if(target instanceof Element&&(target.closest("input,textarea,select")||target.isContentEditable))return;
- const inSource=target instanceof Element&&!!target.closest("#source_monitor_surface");
- const key=event.key.length===1?event.key.toLowerCase():event.key;
- // Focused clips consume plain navigation locally; other variants are not Program nudges.
- if(target instanceof Element&&target.closest("button[data-clip-row]")&&key.startsWith("Arrow"))return;
- const commandKey=event.ctrlKey||event.metaKey;
- if(commandKey&&key==="z"&&!event.altKey&&!event.repeat){
-   event.preventDefault();act(event.shiftKey?"redo":"undo");return;
- }
- if(commandKey||event.altKey||event.repeat)return;
- if(event.shiftKey&&["i","o"].includes(event.key.toLowerCase())){
-   event.preventDefault();act(event.key.toLowerCase()==="i"?"source_mark_in":"source_mark_out");return;
- }
- const keys={",":"insert_range",".":"overwrite_range",ArrowLeft:inSource?"source_previous":"previous",
-   ArrowRight:inSource?"source_next":"next",i:inSource?"source_mark_in":"trim_begin",
-   o:inSource?"source_mark_out":"trim_end",s:selected()?.group==="layer"?"split_layer":"split"," ":"play_toggle"};
- if(key===" "&&(target instanceof Element&&target.closest("button,video")||inSource))return;
- if(Object.hasOwn(keys,key)){event.preventDefault();act(keys[key]);}
+ const chord=keyChord(event), inSource=target instanceof Element&&!!target.closest("#source_monitor_surface");
+ if(chord==="Space"&&(inSource||(target instanceof Element&&target.closest("button,video"))))return;
+ // Focused timeline clip navigation never falls through to Program seeking.
+ const inClip=target instanceof Element&&!!target.closest("button[data-clip-row]");
+ if(inClip&&event.key?.startsWith("Arrow"))return;
+ const action=keyboardBinding("edit",chord)||keyboardBinding(inSource?"source":"program",chord);
+ if(!action)return;
+ event.preventDefault();
+ act(action==="split_selection"?(selected()?.group==="layer"?"split_layer":"split"):action);
 });
 (async()=>{
- try{collection=await fetchJSON("/collection");view=collection.start;buildMarkerDialog();await refresh();build();document.body.dataset.ready="true";}
+ try{collection=await fetchJSON("/collection");view=collection.start;buildMarkerDialog();buildKeyboardDialog();await refresh();build();document.body.dataset.ready="true";}
  catch(e){scene.textContent="Studio could not open the project: "+e.message;}
 })();

@@ -106,7 +106,7 @@ async def run():
                 await expect(v2_last).to_have_attribute("aria-pressed", "true")
                 await expect(v2_last).to_be_focused()
                 await expect(seek).to_have_value("5")
-                await expect(page.get_by_role("status")).to_contain_text("V2 · timeline frames 5–6")
+                await expect(page.locator("#alert")).to_contain_text("V2 · timeline frames 5–6")
                 await program.focus()
                 await page.keyboard.press("ArrowRight")
                 await expect(seek).to_have_value("6")

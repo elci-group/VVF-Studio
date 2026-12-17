@@ -111,3 +111,30 @@ revision conflicts reject marker writes and refresh the list, edits and
 undo/redo leave the reference frame unchanged, and the GScene Close action
 works with an empty label at 390 px. The independent six-frame VVF export
 also matched again. Native display qualification is still open.
+
+### Edit keyboard workflow contract
+
+The [keyboard scene](../scenes/keyboard-dialog.gscene) owns shortcut scopes,
+key chords, command bindings and help copy. Key rows compile as Goya buttons
+with D1 commands; the presenter uses the compiled rows both for dispatch and
+for accessible shortcut help. The presenter adapts platform key events,
+focus, scrolling and native dialog semantics. A focused Source or Program
+monitor cannot consume the other monitor's keys. Focused timeline clips have
+their own navigation scope; text input, IME, modal and native button activation
+take priority. Enter and Space selection on timeline clips remain native
+button behavior rather than simulated edits.
+
+Only bounded known chords and scope-specific commands are admitted. Reject
+duplicates and unrecognized scope, chord or action at startup. A scene cannot
+add a capability. Verify in Chromium that a change to the scene alone remaps a
+key, updates help and applies the corresponding edit, and that mutating actions
+still follow the journal and undo/redo. Check narrow dialog close/focus and
+run the independent exact VVF export trial. Native display remains separate.
+
+Test with `python3 keyboard_browser_trial.py` and
+`python3 timeline_keyboard_browser_trial.py` with the pinned Goya build
+and Chromium. The keyboard trial exercises focused Source/Program stepping,
+a revisioned trim with undo/redo, and a second launch where only the GScene
+changes: K replaces Right Arrow in Source and J replaces I for a Program trim.
+Help and accessible key metadata reflect the remap at 390 px. The timeline trial checks directional focus across tracks
+and confirms that navigation alone does not mutate the project.

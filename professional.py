@@ -49,6 +49,54 @@ def compile_scene(goya, path, width, height):
         raise StudioError(f"Could not compile {path.name} with the Studio Goya build") from error
 
 
+SHORTCUT_CHORD = re.compile(r"(?:Mod\+)?(?:Shift\+)?(?:[A-Z,.]|Arrow(?:Left|Right|Up|Down)|Space|Home|End)\Z")
+SHORTCUT_ACTIONS = {
+    "source": {"source_previous", "source_next", "source_mark_in", "source_mark_out"},
+    "program": {"previous", "next", "trim_begin", "trim_end", "play_toggle"},
+    "timeline": {"clip_focus_left", "clip_focus_right", "clip_focus_up", "clip_focus_down",
+                 "clip_focus_first", "clip_focus_last"},
+    "edit": {"source_mark_in", "source_mark_out", "insert_range", "overwrite_range",
+             "split_selection", "undo", "redo"},
+}
+
+
+def load_shortcuts(goya, root, config):
+    require(config["scene"] == "scenes/keyboard-dialog.gscene", "Unexpected keyboard scene path")
+    nodes = compile_scene(goya, root / config["scene"], config["width"], config["height"])
+    fields = {"keyboard_panel", "keyboard_title", "keyboard_intro", "keyboard_extra",
+              *(f"title_{scope}" for scope in SHORTCUT_ACTIONS)}
+    groups = {scope: {} for scope in SHORTCUT_ACTIONS}
+    seen = set()
+    for node in sorted(nodes, key=lambda n: (n["y"], n["x"])):
+        ident = node["id"]
+        require(ident not in seen, "Duplicate keyboard control")
+        seen.add(ident)
+        if ident in fields:
+            require(node["kind"] == "cell" and (node["text"] or ident == "keyboard_panel"),
+                    "Invalid keyboard layout slot")
+        elif ident == "keyboard_close":
+            require(node["kind"] == "button" and node["action"] == ident and node["text"],
+                    "Invalid keyboard close capability")
+        else:
+            row = re.fullmatch(r"key_(source|program|timeline|edit)_[0-9]+", ident)
+            require(row is not None and node["kind"] == "button" and node["text"],
+                    "Unexpected keyboard control")
+            scope, chord = row[1], node["label"] or ""
+            action = node["action"]
+            require(SHORTCUT_CHORD.fullmatch(chord) and chord not in groups[scope]
+                    and not (scope == "timeline" and "+" in chord),
+                    f"Invalid or duplicate Studio shortcut: {scope} {chord}")
+            require(action in SHORTCUT_ACTIONS[scope],
+                    f"Invalid shortcut capability: {scope} {action}")
+            groups[scope][chord] = node
+    require(all(not groups["edit"].keys() & groups[scope].keys()
+                for scope in ("program", "source", "timeline")),
+            "An Edit-wide shortcut would shadow a focused shortcut")
+    require(fields | {"keyboard_close"} <= seen and all(groups.values()),
+            "GScene keyboard layout is incomplete")
+    return {**config, "nodes": nodes, "groups": groups}
+
+
 def load_collection(root=ROOT, goya=None):
     goya = goya or os.environ.get("GOYA_STUDIO_BIN")
     require(goya, "Set GOYA_STUDIO_BIN or launch via run-local.sh")
@@ -105,7 +153,8 @@ def load_collection(root=ROOT, goya=None):
             and {n["id"]: n["action"] for n in marker_nodes if n["kind"] == "button"} == marker_actions,
             "Marker scene has an invalid control or capability")
     return {**config, "nodes": names, "trim_dialogs": {**modals, "nodes": dialog_nodes},
-            "marker_dialog": {**marker, "nodes": marker_nodes}}
+            "marker_dialog": {**marker, "nodes": marker_nodes},
+            "keyboard_dialog": load_shortcuts(goya, root, config["keyboard_dialog"])}
 
 
 def filename(value):
