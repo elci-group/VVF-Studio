@@ -11,6 +11,30 @@ use std::time::Duration;
 const WINDOW: (i32, i32) = (960, 640);
 const MAX_PICTURE: (u32, u32) = (896, 504);
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Edit { Split, Undo, Redo }
+
+impl Edit {
+    const ACTIONS: [Self; 3] = [Self::Split, Self::Undo, Self::Redo];
+
+    fn node(self) -> &'static str {
+        match self { Self::Split => "program_split", Self::Undo => "program_undo", Self::Redo => "program_redo" }
+    }
+    fn request(self) -> &'static str {
+        match self { Self::Split => "split", Self::Undo => "undo", Self::Redo => "redo" }
+    }
+    fn binding(self) -> &'static str {
+        if self == Self::Split { "split_base" } else { self.request() }
+    }
+    fn notice(self, accepted: bool) -> &'static str {
+        match (self, accepted) {
+            (Self::Split, true) => "Split saved", (Self::Split, false) => "Split rejected",
+            (Self::Undo, true) => "Undo saved", (Self::Undo, false) => "Undo rejected",
+            (Self::Redo, true) => "Redo saved", (Self::Redo, false) => "Redo rejected",
+        }
+    }
+}
+
 struct Picture {
     revision: u64,
     tick: u64,
@@ -49,34 +73,31 @@ fn draw(
     shot: Option<&Picture>,
     status: &str,
     review: bool,
-    edit: bool,
-) -> Result<Option<Rect>, String> {
+    edit: Option<(bool, bool)>,
+) -> Result<Vec<(Edit, Rect)>, String> {
     let (w, h) = win.size();
     if w > 4096 || h > 2160 { return Err("native Program viewport exceeds the display budget".into()); }
     let view = Viewport::new(f64::from(w), f64::from(h)).map_err(|e| e.to_string())?;
     let project = SceneProject::from_source(source.to_owned(), view).map_err(|e| e.to_string())?;
     let frame = project.frame();
-    if frame.nodes.len() != (if edit { 6 } else if review { 5 } else { 4 })
-        || (!edit && !project.scene().interactions.is_empty())
-        || frame.nodes.iter().any(|node| node.is_input || (node.is_button && (!edit || node.name != "program_split")))
+    if frame.nodes.len() != (if edit.is_some() { 8 } else if review { 5 } else { 4 })
+        || (edit.is_none() && !project.scene().interactions.is_empty())
+        || frame.nodes.iter().any(|node| node.is_input || (node.is_button && edit.is_none()))
     {
         return Err("expected a read-only Program GScene".into());
     }
     let mut pane = None;
-    let mut split = None;
+    let mut controls = Vec::new();
     let (mut primitives, mut fills, mut fgs) = (Vec::new(), Vec::new(), Vec::new());
     for n in &frame.nodes {
         let r = n.rect;
         let rect = Rect { x: r.x, y: r.y, width: r.width, height: r.height };
+        let mut fill = n.fill;
         let item = match n.name.as_str() {
             "program_window" => Primitive::Panel(rect),
             "program_title" => Primitive::Text(rect, n.text.clone().ok_or("missing Program title")?),
             "program_status" => Primitive::Text(rect, status.to_owned()),
             "program_keys" if review => Primitive::Text(rect, n.text.clone().ok_or("missing Program key legend")?),
-            "program_split" if edit && n.is_button => {
-                split = Some(rect);
-                Primitive::Button(rect, n.text.clone().ok_or("missing Program split label")?)
-            }
             "program_picture" => {
                 let x = (r.x + 999) / 1000;
                 let y = (r.y + 999) / 1000;
@@ -95,10 +116,20 @@ fn draw(
                 }
                 Primitive::Panel(rect)
             }
+            name if edit.is_some() && n.is_button => {
+                let action = Edit::ACTIONS.into_iter().find(|op| op.node() == name)
+                    .ok_or("unexpected native Program button")?;
+                let (undo, redo) = edit.unwrap();
+                let usable = shot.is_some() && match action {
+                    Edit::Split => true, Edit::Undo => undo, Edit::Redo => redo,
+                };
+                if usable { controls.push((action, rect)); } else { fill = Some(0x26303c); }
+                Primitive::Button(rect, n.text.clone().ok_or("missing Program edit label")?)
+            }
             _ => return Err("unexpected native Program element".into()),
         };
         primitives.push(item);
-        fills.push(if n.name == "program_split" && shot.is_none() { Some(0x26303c) } else { n.fill });
+        fills.push(fill);
         fgs.push(Some(0xe6eff9));
     }
     let pane = pane.ok_or("missing Program picture pane")?;
@@ -110,7 +141,7 @@ fn draw(
     });
     win.present_composited(&primitives, &fills, &fgs, [230, 239, 249], [14, 20, 28], 3, layer)
         .map_err(|e| e.to_string())?;
-    Ok(if shot.is_some() { split } else { None })
+    Ok(controls)
 }
 
 pub fn present(args: &[String]) -> Result<(), String> {
@@ -137,7 +168,7 @@ pub fn present(args: &[String]) -> Result<(), String> {
         win.poll();
         let size = win.size();
         if size != previous_size || (frames != 0 && shown < frames) {
-            draw(&mut win, &source, Some(&shot), &status, false, false)?;
+            draw(&mut win, &source, Some(&shot), &status, false, None)?;
             if win.frame_committed() {
                 if shown == 0 {
                     println!("studio-program: committed revision {} frame {} ({}x{} RGBA8)",
@@ -164,26 +195,30 @@ fn verify_split_scene(source: &str) -> Result<(), String> {
     let viewport = Viewport::new(f64::from(WINDOW.0), f64::from(WINDOW.1)).map_err(|e| e.to_string())?;
     let project = SceneProject::from_source(source.to_owned(), viewport).map_err(|e| e.to_string())?;
     let scene = project.scene();
-    let [binding] = scene.interactions.as_slice() else {
-        return Err("expected one native split binding".into());
-    };
-    let [assignment] = binding.assignments.as_slice() else {
-        return Err("expected one native split assignment".into());
-    };
-    if binding.trigger_button != "program_split" || assignment.key != "command"
-        || !binding.inputs.is_empty() || !binding.state_reads.is_empty()
-        || !matches!(&assignment.value, InteractionExpr::Literal(InteractionValue::Text(_)))
+    if scene.interactions.len() != 3
         || !project.compile_interactions().map_err(|e| e.to_string())?.d2().is_empty()
     {
-        return Err("native split cannot request additional host effects".into());
+        return Err("expected three native edit bindings without host effects".into());
     }
     let mut app = goya_sdk::D1Application::new(
         scene, BTreeMap::from([("command".to_owned(), D1Value::Text(String::new()))]),
     ).map_err(|e| e.to_string())?;
-    app.dispatch(binding.authored_id.as_ref().ok_or("missing edit binding ID")?, BTreeMap::new())
-        .map_err(|e| e.to_string())?;
-    if !matches!(app.values().get("command"), Some(D1Value::Text(value)) if value == "split_base") {
-        return Err("native Program may only request split_base".into());
+    for action in Edit::ACTIONS {
+        let binding = scene.interactions.iter().find(|b| b.trigger_button == action.node())
+            .ok_or("missing native edit button binding")?;
+        let [assignment] = binding.assignments.as_slice() else {
+            return Err("expected one native edit assignment".into());
+        };
+        if assignment.key != "command" || !binding.inputs.is_empty() || !binding.state_reads.is_empty()
+            || !matches!(&assignment.value, InteractionExpr::Literal(InteractionValue::Text(_)))
+        {
+            return Err("native edit cannot request additional host effects".into());
+        }
+        app.dispatch(binding.authored_id.as_ref().ok_or("missing edit binding ID")?, BTreeMap::new())
+            .map_err(|e| e.to_string())?;
+        if !matches!(app.values().get("command"), Some(D1Value::Text(value)) if value == action.binding()) {
+            return Err(format!("{} may only request {}", action.node(), action.binding()));
+        }
     }
     Ok(())
 }
@@ -242,53 +277,65 @@ pub fn review(args: &[String]) -> Result<(), String> {
     let mut last_size = (0,0);
     let mut last_report = 0;
     let mut did_smoke_step = false;
-    let mut pending_split = false;
-    let mut split_notice = "";
-    let mut split_button = None;
+    let mut pending_edit: Option<Edit> = None;
+    let mut edit_notice = "";
+    let mut buttons = Vec::new();
+    let (mut undo, mut redo) = (0u64, 0u64);
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
     while !win.close_requested() {
         win.pump(1);
         let mut dest = tick;
-        let mut activate = false;
+        let mut action = None;
         for event in win.poll() {
             match event {
                 PlatformEvent::KeySpecial(KeySpecial::Escape) => return Ok(()),
-                PlatformEvent::KeySpecial(KeySpecial::ArrowRight) if !pending_split => dest = (dest + 1).min(end - 1),
-                PlatformEvent::KeySpecial(KeySpecial::ArrowLeft) if !pending_split => dest = dest.saturating_sub(1),
-                PlatformEvent::PointerPress(x, y) if edit && last_size == win.size()
-                    && split_button.as_ref().is_some_and(|button| inside(button, x, y)) => {
-                    activate = true;
+                PlatformEvent::KeySpecial(KeySpecial::ArrowRight) if pending_edit.is_none() => dest = (dest + 1).min(end - 1),
+                PlatformEvent::KeySpecial(KeySpecial::ArrowLeft) if pending_edit.is_none() => dest = dest.saturating_sub(1),
+                PlatformEvent::PointerPress(x, y) if edit && last_size == win.size() => {
+                    action = buttons.iter().find(|(_, button)| inside(button, x, y)).map(|(op, _)| *op);
                 },
                 _ => {}
             }
         }
-        if smoke && last_report == 1 && !did_smoke_step {
-            // Exercise the same state transition as the Right key. This is a
-            // compositor smoke test, not an injected hardware key event.
-            if edit { activate = true; } else { dest = tick + 1; }
-            did_smoke_step = true;
+        if smoke && last_report == serial {
+            if edit {
+                action = match serial { 1 => Some(Edit::Split), 2 => Some(Edit::Undo), 3 => Some(Edit::Redo), _ => None };
+                if let Some(op) = action {
+                    if !buttons.iter().any(|(shown, _)| *shown == op) { return Err("required test edit is unavailable".into()); }
+                }
+            } else if !did_smoke_step {
+                dest = tick + 1;
+                did_smoke_step = true;
+            }
         }
-        let split = activate && !pending_split && dest == tick && picture.is_some() && last_report == serial;
-        if dest != tick || split {
+        let action = action.filter(|_| pending_edit.is_none() && dest == tick && picture.is_some() && last_report == serial);
+        if dest != tick || action.is_some() {
             serial = serial.checked_add(1).filter(|x| *x < (1 << 63)).ok_or("Program request overflow")?;
             tick = dest;
-            pending_split = split;
-            split_notice = "";
+            pending_edit = action;
+            edit_notice = "";
             picture = None;
             unavailable = false;
             dirty = true;
-            let request = if split { "split" } else { "request" };
+            let request = action.map_or("request", Edit::request);
             println!("studio-review {request} {serial} {tick}");
             io::stdout().flush().map_err(|e| e.to_string())?;
         }
         match replies.try_recv() {
             Ok(Ok((token, value))) => {
                 if token == serial && value.tick == tick
-                    && (value.revision == revision || (pending_split && value.revision == revision + 1)) {
-                    if pending_split {
-                        split_notice = if value.revision == revision { "Split rejected" } else { "Split saved" };
+                    && (value.revision == revision || (pending_edit.is_some() && value.revision == revision + 1)) {
+                    if let Some(op) = pending_edit.take() {
+                        let accepted = value.revision != revision;
+                        edit_notice = op.notice(accepted);
+                        if accepted {
+                            match op {
+                                Edit::Split => { undo += 1; redo = 0; }
+                                Edit::Undo => { undo = undo.saturating_sub(1); redo += 1; }
+                                Edit::Redo => { redo = redo.saturating_sub(1); undo += 1; }
+                            }
+                        }
                         revision = value.revision;
-                        pending_split = false;
                     }
                     unavailable = value.rgba.is_empty();
                     picture = (!unavailable).then_some(value);
@@ -302,8 +349,9 @@ pub fn review(args: &[String]) -> Result<(), String> {
         let size = win.size();
         if dirty || size != last_size {
             let state = if picture.is_some() {"Frame"} else if unavailable {"Unavailable"} else {"Loading"};
-            let status = format!("Revision {revision}   |   {state} {tick}   {split_notice}");
-            split_button = draw(&mut win, &source, picture.as_ref(), &status, true, edit)?;
+            let status = format!("Revision {revision}   |   {state} {tick}   {edit_notice}");
+            buttons = draw(&mut win, &source, picture.as_ref(), &status, true,
+                           edit.then_some((undo > 0, redo > 0)))?;
             if win.frame_committed() {
                 dirty = false;
                 last_size = size;
@@ -312,7 +360,7 @@ pub fn review(args: &[String]) -> Result<(), String> {
                         last_report = serial;
                         println!("studio-review: committed revision {revision} frame {tick} ({}x{} RGBA8)", shot.width, shot.height);
                     }
-                    if smoke && did_smoke_step {
+                    if smoke && ((edit && serial == 4) || (!edit && did_smoke_step)) {
                         win.pump(1);
                         return Ok(());
                     }
@@ -320,7 +368,7 @@ pub fn review(args: &[String]) -> Result<(), String> {
             }
         }
         if smoke && std::time::Instant::now() > deadline {
-            return Err("timed out waiting for two Program review frames".into());
+            return Err("timed out waiting for native Program qualification".into());
         }
         std::thread::sleep(Duration::from_millis(25));
     }

@@ -212,5 +212,18 @@ press **Split base clip** after the image appears. The monitor stays on the
 same frame while the revision increases. The GScene D1 binding is checked
 before the window opens. The hosted trial dispatches the same split
 transition as the button, then checks the new SQLite revision and ranges.
-The native edit window does not yet expose Undo; the edit is undoable
-through the existing journal and editor. Reopen to follow a peer edit.
+Reopen to follow a peer edit.
+
+### Native split history
+
+Keep a narrow undo boundary for this window: Undo and Redo affect only
+splits made here, not existing or peer editor history. The project journal
+still owns revisions, storage and recovery. New splits discard this
+window's redo branch. A stale revision cannot silently roll back a peer.
+All three buttons are GScene D1 commands. History operations must not
+change timeline duration, decoded picture bytes, or source media.
+
+The hosted smoke now follows split → Undo → Redo in one native window and
+requires four presentations of the same frame at increasing revisions.
+Independent checks compare decoded pixels at each step and prove neither
+older undo history nor a peer edit can be overwritten by the window.

@@ -47,17 +47,17 @@ def main():
         )
         if edit.returncode:
             raise RuntimeError(f"native edit failed:\n{edit.stdout}\n{edit.stderr}")
-        assert re.findall(r"committed revision (\d+) frame (\d+)", edit.stdout) == [("2", "2"), ("3", "2")], edit.stdout
-        assert len(re.findall(r"wl_surface[#@]\d+\.attach\(wl_buffer[#@]", edit.stderr)) >= 2
+        assert re.findall(r"committed revision (\d+) frame (\d+)", edit.stdout) == [("2", "2"), ("3", "2"), ("4", "2"), ("5", "2")], edit.stdout
+        assert len(re.findall(r"wl_surface[#@]\d+\.attach\(wl_buffer[#@]", edit.stderr)) >= 4
         from studio import Project
         exact = Project(home/"edit", vvf=vvf)
         try:
             state = exact.state()
-            assert state["revision"] == 3
+            assert state["revision"] == 5
             assert [(c["in"], c["out"]) for c in state["graph"]["clips"]] == [(0,2),(2,3)]
         finally:
             exact.close()
-    print("PASS: Wayland received a pinned still, two stepped review frames, and the post-split frame at a new revision.")
+    print("PASS: Wayland received a pinned still, two stepped review frames, and exact Program review across split, Undo, and Redo revisions.")
 
 
 if __name__ == "__main__":

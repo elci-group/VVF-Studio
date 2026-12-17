@@ -119,6 +119,33 @@ class NativeProgram(unittest.TestCase):
             finally:
                 project.close()
 
+    def test_native_history_stays_with_its_own_splits_and_detects_peer_edits(self):
+        from native_program_review import SplitHistory
+        with tempfile.TemporaryDirectory() as d:
+            project, _, _, _ = create_fixture(Path(d))
+            try:
+                session = SplitHistory()
+                def apply(revision, op):
+                    return session.apply(project, revision, 2, f"history-{revision}-{op}", op)
+                for action in ("undo","redo"):
+                    with self.assertRaisesRegex(StudioError, "No native split"):
+                        apply(2, action)
+                original = [snapshot(project, 2, i)[2] for i in range(3)]
+                for revision, operation, count in ((2,"split",2),(3,"undo",1),(4,"redo",2)):
+                    self.assertEqual(apply(revision, operation), revision+1)
+                    self.assertEqual(len(project.state()["graph"]["clips"]), count)
+                    self.assertEqual(original, [snapshot(project, revision+1, i)[2] for i in range(3)])
+                self.assertEqual(apply(5,"undo"), 6)
+                self.assertEqual(apply(6,"split"), 7)
+                with self.assertRaisesRegex(StudioError, "No native split to redo"):
+                    apply(7,"redo")
+                project.command({"op":"undo"}, 7, "peer-edit")
+                with self.assertRaisesRegex(StudioError, "stale"):
+                    apply(7,"undo")
+                self.assertEqual(project.state()["revision"], 8)
+            finally:
+                project.close()
+
     def test_split_scene_admits_only_the_compiled_split_command(self):
         goya = os.environ["GOYA_STUDIO_BIN"]
         scene = ROOT / "scenes/native-program-edit.gscene"
@@ -134,7 +161,7 @@ class NativeProgram(unittest.TestCase):
             command[2] = str(wrong)
             run = subprocess.run(command, env=env, capture_output=True, timeout=6)
             self.assertNotEqual(run.returncode, 0)
-            self.assertIn(b"native Program may only request split_base", run.stderr)
+            self.assertIn(b"program_split may only request split_base", run.stderr)
 
     def test_renderer_rejects_malformed_packets_before_display(self):
         goya = os.environ["GOYA_STUDIO_BIN"]

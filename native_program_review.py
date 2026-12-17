@@ -12,7 +12,7 @@ from studio_range import RangeError
 
 SCENES = Path(__file__).resolve().parent / "scenes"
 SERIAL = struct.Struct("<Q")
-EDIT = re.compile(rb"studio-review split ([1-9][0-9]{0,18}) ([0-9]{1,19})\n")
+EDIT = re.compile(rb"studio-review (split|undo|redo) ([1-9][0-9]{0,18}) ([0-9]{1,19})\n")
 REQUEST = re.compile(rb"studio-review request ([1-9][0-9]{0,18}) ([0-9]{1,19})\n")
 
 
@@ -31,12 +31,12 @@ class Latest:
         edit = self.edit and EDIT.fullmatch(line)
         if not (m or edit):
             return False
-        m = m or edit
-        serial, tick = map(int, m.groups())
+        serial, tick = map(int, (m or edit).groups()[-2:])
+        action = edit[1].decode("ascii") if edit else None
         with self.cv:
             if not self.closed and self.latest < serial < 1<<63 and tick < self.end:
                 self.latest = serial
-                self.request = (serial, tick, bool(edit)) if self.edit else (serial, tick)
+                self.request = (serial, tick, action) if self.edit else (serial, tick)
                 self.cv.notify()
         return True
 
@@ -74,6 +74,31 @@ def split_base(project, revision, tick, command_id):
     raise StudioError("Playhead must be inside a base clip, not on a boundary")
 
 
+class SplitHistory:
+    """Controls can only traverse splits acknowledged by this session."""
+    def __init__(self):
+        self.undo = self.redo = 0
+
+    def apply(self, project, revision, tick, command_id, operation):
+        if operation == "split":
+            result = split_base(project, revision, tick, command_id)
+            self.undo += 1
+            self.redo = 0
+        elif operation == "undo":
+            require(self.undo > 0, "No native split to undo")
+            result = project.command({"op":"undo"}, revision, command_id)["revision"]
+            self.undo -= 1
+            self.redo += 1
+        elif operation == "redo":
+            require(self.redo > 0, "No native split to redo")
+            result = project.command({"op":"redo"}, revision, command_id)["revision"]
+            self.redo -= 1
+            self.undo += 1
+        else:
+            raise StudioError("Unknown native history operation")
+        return result
+
+
 def run(project_path, revision, first, end, *, goya, codec, smoke=False, edit=False):
     require(type(first) is int and 0 <= first < end < 1<<63, "frame outside timeline")
     channel = Latest(end, edit)
@@ -84,6 +109,7 @@ def run(project_path, revision, first, end, *, goya, codec, smoke=False, edit=Fa
     with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as child:
         def decode():
             current = revision
+            history = SplitHistory()
             session = "native-split-" + uuid.uuid4().hex
             try:
                 p = Project(project_path, vvf=codec)
@@ -92,7 +118,7 @@ def run(project_path, revision, first, end, *, goya, codec, smoke=False, edit=Fa
                         serial, tick = job[:2]
                         try:
                             if edit and job[2]:
-                                current = split_base(p, current, tick, f"{session}-{serial}")
+                                current = history.apply(p, current, tick, f"{session}-{serial}", job[2])
                             w, h, sample = snapshot(p, current, tick)
                         except (StudioError, RangeError, OSError, subprocess.SubprocessError):
                             w, h, sample = 0, 0, b""
