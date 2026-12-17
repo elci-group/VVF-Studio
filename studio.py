@@ -128,7 +128,7 @@ def index(value, label):
     return value
 
 
-def _seed_project_db(path):
+def _seed_project_db(path, *, marker_schema=False):
     """Build and close a complete empty database in private staging."""
     with contextlib.closing(sqlite3.connect(path, isolation_level=None, timeout=5)) as db:
         db.execute("PRAGMA synchronous=FULL")
@@ -141,7 +141,7 @@ def _seed_project_db(path):
             CREATE TABLE commands(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, request TEXT NOT NULL);
             {studio_schema.IDENTITY_DDL};
             INSERT INTO project_identity VALUES(1,lower(hex(randomblob(16))));
-            INSERT INTO meta VALUES({studio_schema.CURRENT},0,0);
+            INSERT INTO meta VALUES({studio_schema.MARKER_GRAPH if marker_schema else studio_schema.CURRENT},0,0);
             INSERT INTO states VALUES(0,'{{"clips":[]}}');
             COMMIT;
         """)
@@ -174,7 +174,7 @@ def _clean_init_stage(stage):
         stage.rmdir()
 
 
-def _initialize_project(root):
+def _initialize_project(root, *, marker_schema=False):
     root.mkdir(mode=0o700, parents=False, exist_ok=False)
     root_identity = _path_identity(root)
     stage = None
@@ -183,7 +183,8 @@ def _initialize_project(root):
     try:
         stage = Path(tempfile.mkdtemp(prefix=".studio-init-", dir=root))
         staged_db = stage / "project.sqlite3"
-        identity = _seed_project_db(staged_db)
+        identity = (_seed_project_db(staged_db, marker_schema=True) if marker_schema
+                    else _seed_project_db(staged_db))
         studio_schema.write_marker(stage, identity)
         with staged_db.open("rb") as db_file:
             os.fsync(db_file.fileno())
@@ -211,14 +212,19 @@ def _initialize_project(root):
 
 class Project:
     """SQLite transaction journal with monotonic revision and durable undo/redo states."""
-    def __init__(self, root, create=False, vvf=None):
+    def __init__(self, root, create=False, vvf=None, *, marker_schema=False):
         given = Path(root)
         if create and given.is_symlink():
             raise FileExistsError("project directory already exists")
         self.root = given.resolve()
         self.vvf = vvf
+        require(type(marker_schema) is bool and (not marker_schema or create),
+                "native marker schema must be chosen at project creation")
         if create:
-            _initialize_project(self.root)
+            if marker_schema:
+                _initialize_project(self.root, marker_schema=True)
+            else:
+                _initialize_project(self.root)
         require(self.root.is_dir(), "project directory not found")
         path = self.root / "project.sqlite3"
         require(path.is_file(), "project database not found")
@@ -318,7 +324,10 @@ class Project:
             temp.unlink(missing_ok=True)
 
     def validate(self, graph):
-        require(isinstance(graph, dict) and set(graph) in ({"clips"}, {"clips", "layers"}), "invalid graph")
+        supported = ({"clips"}, {"clips", "layers"})
+        if self.schema_version == studio_schema.MARKER_GRAPH:
+            supported += ({"clips", "markers"}, {"clips", "layers", "markers"})
+        require(isinstance(graph, dict) and set(graph) in supported, "invalid graph")
         clips = graph["clips"]
         require(isinstance(clips, list) and len(clips) <= MAX_CLIPS, "clip quota")
         fmt = None
@@ -352,6 +361,12 @@ class Project:
             require(all(a[1] <= b[0] for a, b in zip(spans, spans[1:])), "overlap within same track")
         if fmt:
             Video(*fmt, count).validate(materialized=False)
+        if "markers" in graph:
+            from studio_marker_metadata import validate_markers
+            try:
+                validate_markers(graph["markers"], count)
+            except ValueError as exc:
+                raise StudioError(str(exc)) from exc
         return fmt, count
 
     @staticmethod
@@ -408,11 +423,24 @@ class Project:
             if op in {"undo", "redo"}:
                 require(set(command) == {"op"}, "unexpected command fields")
                 cursor += -1 if op == "undo" else 1
-                require(self.db.execute("SELECT 1 FROM states WHERE pos=?", (cursor,)).fetchone(), "no history in direction")
+                historic = self.db.execute("SELECT graph FROM states WHERE pos=?", (cursor,)).fetchone()
+                require(historic is not None, "no history in direction")
+                if self.schema_version == studio_schema.MARKER_GRAPH:
+                    self.validate(json.loads(historic[0]))
             else:
                 if op == "append":
                     require(set(command) == {"op", "asset", "in", "out"}, "unexpected command fields")
                     clips.append({k: command[k] for k in ("asset", "in", "out")})
+                elif op == "set-markers":
+                    require(self.schema_version == studio_schema.MARKER_GRAPH,
+                            "native markers require an explicitly created V3 project")
+                    require(set(command) == {"op", "before_sha256", "markers"},
+                            "unexpected native marker fields")
+                    from studio_marker_metadata import marker_digest
+                    previous = graph.get("markers", [])
+                    require(command["before_sha256"] == marker_digest(previous), "stale full marker list")
+                    require(command["markers"] != previous, "marker edit has no changes")
+                    graph["markers"] = command["markers"]
                 elif op == "conform-otio":
                     require(set(command) == {"op", "graph", "replace_existing", "source_sha256", "plan_sha256"},
                             "unexpected OTIO conform fields")
@@ -421,7 +449,10 @@ class Project:
                             "the destination already has cuts; explicit replacement is required")
                     require(all(isinstance(command[k], str) and HASH.fullmatch(command[k])
                                 for k in ("source_sha256", "plan_sha256")), "invalid OTIO conform digest")
-                    graph = command["graph"]
+                    replacement = command["graph"]
+                    require(isinstance(replacement, dict) and "markers" not in replacement,
+                            "OTIO conform cannot supply native markers")
+                    graph = dict(replacement, markers=graph["markers"]) if "markers" in graph else replacement
                     fmt, _ = self.validate(graph)
                     require(fmt is not None, "OTIO conform is empty")
                     for aid in sorted({c["asset"] for c in graph["clips"] + graph.get("layers", [])}):
@@ -763,8 +794,11 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("project", type=Path)
     sub = p.add_subparsers(dest="action", required=True)
-    sub.add_parser("init")
+    init = sub.add_parser("init")
+    init.add_argument("--timeline-markers", action="store_true",
+                      help="Create an experimental V3 marker project; older Studio cannot open it")
     sub.add_parser("state")
+    sub.add_parser("markers", help="Read the native timeline markers and their full-list revision guard")
     sub.add_parser("assets")
     bins = sub.add_parser("bins", help="Organize verified asset references into named manual bins")
     bin_command = bins.add_subparsers(dest="bin_action", required=True)
@@ -868,10 +902,17 @@ def main(argv=None):
                               after=args.after, limit=args.limit)
         print(json.dumps(result, sort_keys=True))
         return 0
-    project = Project(args.project, create=args.action == "init", vvf=getattr(args,"vvf",None))
+    project = Project(args.project, create=args.action == "init", vvf=getattr(args,"vvf",None),
+                      marker_schema=getattr(args,"timeline_markers",False))
     try:
         if args.action in ("init", "state"):
             result = project.state()
+        elif args.action == "markers":
+            from studio_marker_metadata import marker_digest
+            snap = project.state()
+            markers = snap["graph"].get("markers", [])
+            result = {"enabled": project.schema_version == studio_schema.MARKER_GRAPH,
+                      "revision": snap["revision"], "before_sha256": marker_digest(markers), "markers": markers}
         elif args.action == "checkpoint":
             from studio_recovery import checkpoint
             result = checkpoint(project, args.path)

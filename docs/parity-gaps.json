@@ -150,8 +150,8 @@
     "benchmark": "Both",
     "capability": "Markers, nested sequences, compound clips, takes and sequence versions",
     "acceptance": "Reopen and revise nested edits, check cache invalidation and reject cycles without losing references.",
-    "status": "open",
-    "evidence": null,
+    "status": "partial",
+    "evidence": "docs/NATIVE-TIMELINE-MARKERS-EXPERIMENT.md",
     "owner": "Editing engineering"
   },
   {

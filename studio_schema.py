@@ -7,6 +7,7 @@ import uuid
 
 LEGACY = 1
 CURRENT = 2
+MARKER_GRAPH = 3  # Explicit experiment; normal project initialisation stays V2.
 MARKER = "project.id"
 _LINEAGE = re.compile(r"[a-f0-9]{32}")
 IDENTITY_DDL = """CREATE TABLE project_identity (
@@ -18,13 +19,13 @@ def schema_identity(db):
     versions = db.execute("SELECT schema_version FROM meta").fetchall()
     if versions == [(LEGACY,)]:
         return LEGACY, None
-    if versions != [(CURRENT,)]:
+    if versions not in ([(CURRENT,)], [(MARKER_GRAPH,)]):
         raise ValueError("unsupported project schema")
     rows = db.execute("SELECT singleton,project_id FROM project_identity").fetchall()
     if (len(rows) != 1 or rows[0][0] != 1 or
             not isinstance(rows[0][1], str) or not _LINEAGE.fullmatch(rows[0][1])):
         raise ValueError("invalid project identity")
-    return CURRENT, rows[0][1]
+    return versions[0][0], rows[0][1]
 
 
 def read_marker(root):

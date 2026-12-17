@@ -52,6 +52,7 @@ def export_timeline(project, target, media_map=None):
     """Snapshot edits without mutation or opening relinked media as input."""
     snap = project.state()
     graph = snap["graph"]
+    require(not graph.get("markers"), "OTIO export refuses native timeline markers rather than dropping them")
     size, count = project.validate(graph)
     require(size is not None, "empty timeline")
     _, _, num, den = size
