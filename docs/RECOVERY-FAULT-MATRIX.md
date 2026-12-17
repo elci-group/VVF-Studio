@@ -6,10 +6,13 @@ Reproduce with Python from the Studio checkout:
 
 ```sh
 python3 -m unittest discover -s tests -p test_recovery_faultmatrix.py -v
+python3 -m unittest discover -s tests -p test_project_init_faults.py -v
 ```
 
 | Write boundary | Injected fault | Required observation |
 | --- | --- | --- |
+| Fresh project initialization | Process exit before schema staging, after identity link, before and after the database link, or after parent directory sync | Before the database link, the reserved directory cannot open as a project. Afterwards, the published revision-0 SQLite DB, WAL mode, and identity agree. Retrying never overwrites the reserved or complete folder. |
+| Fresh project initialization | Real SQLite FULL during schema creation, or injected ENOSPC at root/staging/asset directory creation, marker/DB sync, marker/DB link, or directory sync | Before a successful publication, only owned paths are rolled back; unrelated files and pre-existing targets survive. Fresh-name retries and normal opening/editing still work. |
 | Live SQLite edit | Process exit before COMMIT or after COMMIT but before automatic backup | Old or new committed revision opens respectively; independent SQLite integrity check and RGB frame match; media unchanged. |
 | Live SQLite page allocation | Real SQLITE_FULL from a file-backed SQLite page limit after a prior row update | Entire edit transaction rolls back; previous revision persists and original SQLite error code remains visible. |
 | Manual checkpoint | Process exit before durable link or after durable link | Before: no checkpoint at final path. After: standalone SQLite checkpoint integrity and original revision pass. Existing copies unchanged; occupied destination never replaced. |

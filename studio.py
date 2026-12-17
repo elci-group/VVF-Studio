@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import shutil
 import sqlite3
+import stat
 import struct
 import subprocess
 import sys
@@ -127,43 +128,114 @@ def index(value, label):
     return value
 
 
+def _seed_project_db(path):
+    """Build and close a complete empty database in private staging."""
+    with contextlib.closing(sqlite3.connect(path, isolation_level=None, timeout=5)) as db:
+        db.execute("PRAGMA synchronous=FULL")
+        db.executescript(f"""
+            BEGIN IMMEDIATE;
+            CREATE TABLE meta(schema_version INTEGER NOT NULL, revision INTEGER NOT NULL, cursor INTEGER NOT NULL);
+            CREATE TABLE states(pos INTEGER PRIMARY KEY, graph TEXT NOT NULL);
+            CREATE TABLE assets(id TEXT PRIMARY KEY, label TEXT NOT NULL, width INTEGER NOT NULL,
+                height INTEGER NOT NULL, num INTEGER NOT NULL, den INTEGER NOT NULL, count INTEGER NOT NULL);
+            CREATE TABLE commands(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, request TEXT NOT NULL);
+            {studio_schema.IDENTITY_DDL};
+            INSERT INTO project_identity VALUES(1,lower(hex(randomblob(16))));
+            INSERT INTO meta VALUES({studio_schema.CURRENT},0,0);
+            INSERT INTO states VALUES(0,'{{"clips":[]}}');
+            COMMIT;
+        """)
+        _, identity = studio_schema.schema_identity(db)
+        require(db.execute("PRAGMA quick_check").fetchall() == [("ok",)], "new project integrity check failed")
+        db.execute("PRAGMA journal_mode=WAL")
+    return identity
+
+
+def _path_identity(path):
+    st = path.lstat()
+    return st.st_dev, st.st_ino
+
+
+def _remove_owned(path, identity, directory=False):
+    """An incomplete initialization may release its own path, not user content."""
+    with contextlib.suppress(OSError):
+        if _path_identity(path) == identity:
+            (path.rmdir if directory else path.unlink)()
+
+
+def _clean_init_stage(stage):
+    known = {"project.sqlite3", "project.sqlite3-journal", "project.sqlite3-wal",
+             "project.sqlite3-shm", studio_schema.MARKER}
+    # Staging is private, but still never remove unknown files or recurse.
+    with contextlib.suppress(OSError):
+        for path in stage.iterdir():
+            if path.name in known and stat.S_ISREG(path.lstat().st_mode):
+                path.unlink()
+        stage.rmdir()
+
+
+def _initialize_project(root):
+    root.mkdir(mode=0o700, parents=False, exist_ok=False)
+    root_identity = _path_identity(root)
+    stage = None
+    owned = []
+    committed = False
+    try:
+        stage = Path(tempfile.mkdtemp(prefix=".studio-init-", dir=root))
+        staged_db = stage / "project.sqlite3"
+        identity = _seed_project_db(staged_db)
+        studio_schema.write_marker(stage, identity)
+        with staged_db.open("rb") as db_file:
+            os.fsync(db_file.fileno())
+        assets = root / "assets"
+        assets.mkdir(mode=0o700)
+        owned.append((assets, _path_identity(assets), True))
+        for name in (studio_schema.MARKER, "project.sqlite3"):
+            private = stage / name
+            destination = root / name
+            inode = _path_identity(private)
+            # A complete DB is the last public entry. No call overwrites a path.
+            os.link(private, destination)
+            owned.append((destination, inode, False))
+        sync_dir(root)
+        sync_dir(root.parent)
+        committed = True
+    finally:
+        if stage is not None:
+            _clean_init_stage(stage)
+        if not committed:
+            for path, inode, directory in reversed(owned):
+                _remove_owned(path, inode, directory)
+            _remove_owned(root, root_identity, True)
+
+
 class Project:
     """SQLite transaction journal with monotonic revision and durable undo/redo states."""
     def __init__(self, root, create=False, vvf=None):
-        self.root = Path(root).resolve()
+        given = Path(root)
+        if create and given.is_symlink():
+            raise FileExistsError("project directory already exists")
+        self.root = given.resolve()
         self.vvf = vvf
         if create:
-            self.root.mkdir(mode=0o700, parents=False, exist_ok=False)
+            _initialize_project(self.root)
         require(self.root.is_dir(), "project directory not found")
         path = self.root / "project.sqlite3"
-        require(create or path.is_file(), "project database not found")
+        require(path.is_file(), "project database not found")
         self.assets = self.root / "assets"
         self.assets.mkdir(mode=0o700, exist_ok=True)
         require(not self.assets.is_symlink(), "asset directory must not be a symlink")
         self.db = sqlite3.connect(path, isolation_level=None, timeout=5)
-        self.db.execute("PRAGMA journal_mode=WAL")
-        self.db.execute("PRAGMA synchronous=FULL")
-        self.db.execute("PRAGMA foreign_keys=ON")
-        if create:
-            self.db.executescript(f"""
-                BEGIN IMMEDIATE;
-                CREATE TABLE meta(schema_version INTEGER NOT NULL, revision INTEGER NOT NULL, cursor INTEGER NOT NULL);
-                CREATE TABLE states(pos INTEGER PRIMARY KEY, graph TEXT NOT NULL);
-                CREATE TABLE assets(id TEXT PRIMARY KEY, label TEXT NOT NULL, width INTEGER NOT NULL,
-                    height INTEGER NOT NULL, num INTEGER NOT NULL, den INTEGER NOT NULL, count INTEGER NOT NULL);
-                CREATE TABLE commands(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, request TEXT NOT NULL);
-                {studio_schema.IDENTITY_DDL};
-                INSERT INTO project_identity VALUES(1,lower(hex(randomblob(16))));
-                INSERT INTO meta VALUES({studio_schema.CURRENT},0,0);
-                INSERT INTO states VALUES(0,'{{"clips":[]}}');
-                COMMIT;
-            """)
-            _, identity = studio_schema.schema_identity(self.db)
-            studio_schema.write_marker(self.root, identity)
-            sync_dir(self.root)
-        self.schema_version, self.project_id = studio_schema.schema_identity(self.db)
-        require(studio_schema.read_marker(self.root) == self.project_id, "project identity marker mismatch")
-        self.validate(self.state()["graph"])
+        try:
+            self.db.execute("PRAGMA journal_mode=WAL")
+            self.db.execute("PRAGMA synchronous=FULL")
+            self.db.execute("PRAGMA foreign_keys=ON")
+            self.schema_version, self.project_id = studio_schema.schema_identity(self.db)
+            require(studio_schema.read_marker(self.root) == self.project_id, "project identity marker mismatch")
+            self.validate(self.state()["graph"])
+        except BaseException:
+            self.db.close()
+            raise
 
     def close(self):
         self.db.close()
