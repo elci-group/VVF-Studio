@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="studio-session" content="STUDIO_SESSION_TOKEN">
+<title>Recover a project | VVF Studio</title>
+<link rel="stylesheet" href="/recovery.css">
+<script src="/recovery.js" defer></script>
+</head>
+<body>
+<main>
+<header>
+<p class="brand">VVF Studio / Project safety</p>
+<h1>Recover a project</h1>
+<p id="source-name"></p>
+</header>
+<section aria-labelledby="checkpoints-heading">
+<h2 id="checkpoints-heading">Automatic checkpoints</h2>
+<p>A checkpoint contains committed edits and history, not media. Recovery verifies the original media and copies it into a new project beside this one. The original stays unchanged.</p>
+<label for="revision">Checkpoint revision</label>
+<select id="revision" disabled><option value="">Loading…</option></select>
+<button type="button" id="refresh">Refresh list</button>
+<label class="confirm"><input type="checkbox" id="confirm" disabled> Create a separate project copy. This needs enough free space for the original media.</label>
+<button type="button" id="restore" disabled>Restore to a new project</button>
+<p id="feedback" role="status" aria-live="polite"></p>
+<p id="error" role="alert"></p>
+<div id="result" hidden>
+<h2>Recovered project is ready</h2>
+<p id="result-project"></p>
+<p>Open that folder as a new project in Studio. This session does not switch projects automatically.</p>
+</div>
+</section>
+</main>
+</body>
+</html>

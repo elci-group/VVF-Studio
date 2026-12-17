@@ -384,6 +384,22 @@ class Project:
                         layers[i:i+1] = [dict(c, out=at), dict(c, at=c["at"]+at-c["in"], **{"in":at})]
                     else:
                         layers[i] = dict(layers[i], **{k: command[k] for k in fields})
+                elif op == "roll":
+                    require(set(command) == {"op", "right", "delta"}, "unexpected roll fields")
+                    right_index = index(command["right"], "right V1 clip")
+                    delta = command["delta"]
+                    require(type(delta) is int and delta != 0 and -MAX_U32 <= delta <= MAX_U32,
+                            "roll requires a nonzero signed frame delta")
+                    require(1 <= right_index < len(clips), "roll needs two adjacent V1 clips")
+                    left, right = clips[right_index-1:right_index+1]
+                    # Both trims move by the same signed count. V1 duration,
+                    # subsequent cuts and every upper-layer position stay fixed.
+                    left_out, right_in = left["out"] + delta, right["in"] + delta
+                    require(left["in"] < left_out <= self.asset(left["asset"]).count
+                            and 0 <= right_in < right["out"],
+                            "roll exceeds source handles or would empty a clip")
+                    clips[right_index-1:right_index+1] = [
+                        dict(left, out=left_out), dict(right, **{"in": right_in})]
                 elif op in {"split", "delete", "trim"}:
                     require(set(command) == ({"op","clip","at"} if op == "split" else
                                              {"op","clip","in","out"} if op == "trim" else {"op","clip"}),

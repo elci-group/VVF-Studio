@@ -95,3 +95,23 @@ Run `python timeline_keyboard_browser_trial.py` with the same
 `GOYA_STUDIO_BIN` and `CHROMIUM` settings as for the keyboard trial.
 Set `STUDIO_TIMELINE_KEYBOARD_SCREENSHOT` to capture focus separately from
 selection in the tested workspace.
+
+### Roll a cut without changing timeline duration
+
+Select the V1 clip on the right side of the cut so the playhead is at its
+start. The timeline toolbar shows how many frames the cut can move earlier
+or later based on the source footage on each side. **Roll earlier** or
+**Roll later** moves it one frame in that direction. One clip gains the
+frame and the other loses it. The V1 duration and the position of upper
+tracks do not change; the linked A1 audio follows the new cut. Undo or redo
+each roll as a single operation.
+
+Only cuts between adjacent V1 clips are supported. The same operation is
+available through `studio.py PROJECT edit --revision REV --id ID` with
+`{"op":"roll","right":1,"delta":-1}` as its command JSON. The right clip
+index is zero-based, and a negative delta moves the cut earlier. Invalid
+moves do not change the edit history.
+
+Run `python roll_trim_browser_trial.py` with the same `GOYA_STUDIO_BIN`
+and `CHROMIUM` settings as for the keyboard trial, optionally setting
+`STUDIO_ROLL_SCREENSHOT`.

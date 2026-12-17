@@ -36,6 +36,7 @@
     @cell duration { position: (932, 481, 0); extent: (458, 31, 0); fill: #54E2C0; text: "0 frames"; text-size: 16 }
     @cell clip_info { position: (932, 520, 0); extent: (458, 43, 0); fill: #BAC9D9; text: "No clip selected"; text-size: 14 }
     @cell track_info { position: (932, 566, 0); extent: (458, 43, 0); fill: #BAC9D9; text: "No layer selected"; text-size: 14 }
+    @button ops_recovery { position: (932, 611, 0); extent: (460, 34, 0); fill: #233143; text: "Open project recovery"; text-size: 14 }
     @cell recovery_warning_rule { position: (932, 652, 0); extent: (460, 1, 0); fill: #2B3544 }
     @cell recovery_warning_title { position: (932, 671, 0); extent: (449, 33, 0); fill: #FFC881; text: "What undo cannot restore"; text-size: 16 }
     @cell recovery_warning { position: (932, 721, 0); extent: (459, 32, 0); fill: #BAC9D9; text: "Undo changes the edit graph only. It cannot recover"; text-size: 14 }

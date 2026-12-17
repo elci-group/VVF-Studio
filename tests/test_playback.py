@@ -62,6 +62,12 @@ class PlaybackTests(unittest.TestCase):
                 for invalid in (0, 9, True):
                     with self.assertRaisesRegex(StudioError, "continuous native"):
                         list(snapshot.batches(native_window=invalid))
+                for workers in (1, 4):
+                    result = snapshot.batches(1, 6, 2, native_window=8, native_workers=workers)
+                    self.assertEqual([frame for _, group in result for frame in group], expected[1:])
+                for invalid in (0, 5, True):
+                    with self.assertRaisesRegex(StudioError, "invalid worker count"):
+                        list(snapshot.batches(native_workers=invalid))
                 with self.assertRaisesRegex(StudioError, "continuous native"):
                     list(snapshot.batches(stream=False, native_window=8))
             finally:

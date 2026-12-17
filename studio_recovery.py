@@ -180,7 +180,7 @@ def _copy(path, target, cap=None):
         flush_file(dest)
 
 
-def recover(media, checkpoint_path, target, *, _upgrade=False):
+def recover(media, checkpoint_path, target, *, expected_revision=None, _upgrade=False):
     """Restore a checkpoint using immutable assets; never replace the source."""
     from studio import Project
 
@@ -199,6 +199,7 @@ def recover(media, checkpoint_path, target, *, _upgrade=False):
             _copy(Path(checkpoint_path).absolute(), snapshot, MAX_CHECKPOINT)
             with contextlib.closing(sqlite3.connect(snapshot.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
                 revision, version, lineage = _check(db)
+            require(expected_revision is None or revision == expected_revision, "Checkpoint revision changed. Refresh the list.")
             require(studio_schema.read_marker(media.parent) == lineage,
                     "checkpoint belongs to a different project or identity marker is missing")
             if _upgrade:

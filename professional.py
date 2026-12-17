@@ -29,7 +29,7 @@ ID = r'[a-z][a-z0-9_]*'
 SCENE = re.compile(r'(@ontology|@cell|@button|@input)|("(?:[^"\\]|\\.)*")|(#\w+)|([{}])|([^\s{}"]+)')
 POS = r'\(([-\d.]+),\s*([-\d.]+),\s*[-\d.]+\s*\)'
 MUTATIONS = {"undo", "redo", "append", "place", "move-layer", "trim-layer",
-             "delete-layer", "split-layer", "split", "delete", "trim", "insert-range", "overwrite-range"}
+             "delete-layer", "split-layer", "split", "delete", "trim", "insert-range", "overwrite-range", "roll"}
 
 
 def parse_scene(src):
@@ -343,7 +343,10 @@ class Workspace:
         return job_id
 
 
-def make_server(work, collection, port):
+def make_server(work, collection, port, *, recovery_only=False):
+    from studio_recovery_ui import RecoveryWorkspace
+
+    recovery = work if recovery_only else RecoveryWorkspace(work.root)
     token=secrets.token_urlsafe(32)
     class Handler(BaseHTTPRequestHandler):
         server_version="VVFStudioLocal"
@@ -359,17 +362,21 @@ def make_server(work, collection, port):
                         **(extra or {})}.items(): self.send_header(k,v)
             self.end_headers()
             if data: self.wfile.write(data)
+        def cookie_name(self):
+            # Browser cookies ignore ports; keep separate local Studio hosts isolated.
+            return f"studio_{self.server.server_port}"
+
         def allowed(self,mutate=False):
             expected=f"127.0.0.1:{self.server.server_port}"
             require(self.headers.get("Host")==expected,"Unrecognised local host")
             origin=self.headers.get("Origin")
             require(not origin or origin==f"http://{expected}","Wrong Origin")
             if mutate:
-                cookie=SimpleCookie(self.headers.get("Cookie","")).get("studio")
+                cookie=SimpleCookie(self.headers.get("Cookie","")).get(self.cookie_name())
                 require(cookie is not None and secrets.compare_digest(cookie.value,token)
                         and secrets.compare_digest(self.headers.get("X-Studio-Token",""),token),"Session token required")
         def send_proxy(self,revision):
-            cookie=SimpleCookie(self.headers.get("Cookie","")).get("studio")
+            cookie=SimpleCookie(self.headers.get("Cookie","")).get(self.cookie_name())
             require(cookie and secrets.compare_digest(cookie.value,token),"Session cookie required")
             with work.open_proxy(revision) as f:
                 size=os.fstat(f.fileno()).st_size
@@ -416,10 +423,22 @@ def make_server(work, collection, port):
             try:
                 self.allowed()
                 parsed=urlsplit(self.path)
-                if parsed.path=="/":
+                if parsed.path == "/recovery" or (recovery_only and parsed.path == "/"):
+                    html=(ROOT/"recovery.html").read_text().replace("STUDIO_SESSION_TOKEN",token)
+                    self.reply(200,html.encode(),"text/html; charset=utf-8",
+                               {"Set-Cookie":f"{self.cookie_name()}={token}; HttpOnly; SameSite=Strict; Path=/"})
+                elif parsed.path in {"/recovery.js","/recovery.css"}:
+                    self.reply(200,(ROOT/parsed.path[1:]).read_bytes(),
+                               "text/javascript" if parsed.path.endswith(".js") else "text/css")
+                elif parsed.path == "/recovery-list":
+                    self.allowed(True)
+                    require(not parsed.query, "Unexpected recovery query")
+                    self.reply(200,recovery.listing())
+                elif recovery_only: self.reply(404,{"error":"Unknown recovery route"})
+                elif parsed.path=="/":
                     html=(ROOT/"presenter.html").read_text().replace("STUDIO_SESSION_TOKEN",token)
                     self.reply(200,html.encode(),"text/html; charset=utf-8",
-                               {"Set-Cookie":f"studio={token}; HttpOnly; SameSite=Strict; Path=/"})
+                               {"Set-Cookie":f"{self.cookie_name()}={token}; HttpOnly; SameSite=Strict; Path=/"})
                 elif parsed.path in {"/presenter.js","/presenter.css"}:
                     self.reply(200,(ROOT/parsed.path[1:]).read_bytes(),
                                "text/javascript" if parsed.path.endswith(".js") else "text/css")
@@ -463,7 +482,10 @@ def make_server(work, collection, port):
         def do_POST(self):
             try:
                 self.allowed(True)
-                if self.path=="/edit": self.reply(200,work.edit(self.read_json()))
+                if self.path == "/recovery-restore":
+                    self.reply(200,recovery.restore(self.read_json()))
+                elif recovery_only: self.reply(404,{"error":"Unknown recovery route"})
+                elif self.path=="/edit": self.reply(200,work.edit(self.read_json()))
                 elif self.path=="/proxy":
                     q=self.read_json()
                     require(set(q)=={"revision"},"Invalid proxy request")
@@ -492,7 +514,7 @@ def make_server(work, collection, port):
                 else: self.reply(404,{"error":"Unknown route"})
             except (StudioError,RangeError,ValueError,KeyError,OSError,subprocess.SubprocessError) as e:
                 if isinstance(e,(BrokenPipeError,ConnectionResetError)): return
-                self.reply(409 if "stale" in str(e) else 400,{"error":str(e)[:400]})
+                self.reply(409 if any(tag in str(e) for tag in ("stale", "already exists", "busy")) else 400,{"error":str(e)[:400]})
         def log_message(self,*args):
             pass
     return ThreadingHTTPServer(("127.0.0.1",port),Handler)

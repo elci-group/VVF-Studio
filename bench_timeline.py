@@ -11,7 +11,10 @@ import statistics
 import sys
 import time
 
-from studio_range import FIELDS, HEADER, MAX_NATIVE_WINDOW_FRAMES, inspect_vvf, read_vvf_range
+from studio_range import (
+    DEFAULT_NATIVE_WORKERS, FIELDS, HEADER, MAX_NATIVE_WINDOW_FRAMES, MAX_NATIVE_WORKERS,
+    inspect_vvf, read_vvf_range,
+)
 
 
 def request(raw):
@@ -43,12 +46,12 @@ def schedule(clip, batch):
         yield path, meta, first, min(first+batch, b)
 
 
-def measure(cli, clips, batch, fps, project=None, stream=True, native_window=None):
+def measure(cli, clips, batch, fps, project=None, stream=True, native_window=None, native_workers=None):
     elapsed = []
     begin = time.perf_counter()
     def inputs():
         if project is not None:
-            for _, frames in project.batches(batch=batch, stream=stream, native_window=native_window):
+            for _, frames in project.batches(batch=batch, stream=stream, native_window=native_window, native_workers=native_workers):
                 yield frames
         else:
             for clip in clips:
@@ -96,6 +99,8 @@ def main():
     p.add_argument("--restart-per-batch",action="store_true",help="Use separate native requests per project batch")
     p.add_argument("--native-window",type=int,choices=range(1,MAX_NATIVE_WINDOW_FRAMES+1),
                    help="Native reconstruction window, independent of host delivery batch")
+    p.add_argument("--native-workers",type=int,choices=range(1,MAX_NATIVE_WORKERS+1),
+                   help="Override the bounded two-worker default for native project runs")
     p.add_argument("--project-reference",type=Path,help="Untimed comparison against independent edited RGBV")
     p.add_argument("--reference",type=Path,action="append",default=[])
     p.add_argument("--batch",type=int,choices=(1,2,3,4),default=4)
@@ -107,8 +112,8 @@ def main():
         p.error("Select a Studio project or one or more --clip slices")
     if not math.isfinite(a.fps) or a.fps<=0 or (a.reference and len(a.reference)!=len(a.clip)):
         p.error("Positive target FPS required; provide no references or one per clip")
-    if (a.project_reference and not a.project) or (a.native_window is not None and (not a.project or a.restart_per_batch)):
-        p.error("Project streaming is required for a native window or a project reference")
+    if (a.project_reference and not a.project) or ((a.native_window is not None or a.native_workers is not None) and (not a.project or a.restart_per_batch)):
+        p.error("Project streaming is required for native tuning; a project is required for a project reference")
     clips = []
     for path, start, end in a.clip:
         meta=inspect_vvf(a.vvf,path)
@@ -133,7 +138,7 @@ def main():
     try:
         passes = []
         for number in range(1,a.repeats+1):
-            result=measure(a.vvf,clips,a.batch,a.fps,session,not a.restart_per_batch,a.native_window)
+            result=measure(a.vvf,clips,a.batch,a.fps,session,not a.restart_per_batch,a.native_window,a.native_workers)
             passes.append(result)
             if a.report_progress:
                 print(f"Pass {number}: {result['effective_fps']:.3f} fps, "
@@ -144,7 +149,7 @@ def main():
             with a.project_reference.open("rb") as ref:
                 if ref.read(HEADER.size) != session.video.header():
                     raise ValueError("Timeline reference header differs")
-                for _, frames in session.batches(batch=a.batch, stream=not a.restart_per_batch, native_window=a.native_window):
+                for _, frames in session.batches(batch=a.batch, stream=not a.restart_per_batch, native_window=a.native_window, native_workers=a.native_workers):
                     for pixels in frames:
                         if ref.read(len(pixels)) != pixels:
                             raise ValueError("Timeline pixels differ from the RGBV reference")
@@ -157,7 +162,7 @@ def main():
             project.close()
     out = {"scope":"Headless Studio range delivery; no Goya rendering or display present, no audio",
            "workload": [{"source":p.name,"first":s,"end":e,"source_frames":m["count"],"source_fps":m["den"]/m["num"]}
-                        for p,m,s,e in clips], "target_fps":a.fps,"batch_frames":a.batch,"workers_per_call":2,
+                        for p,m,s,e in clips], "target_fps":a.fps,"batch_frames":a.batch,"workers_per_call":a.native_workers or DEFAULT_NATIVE_WORKERS,
            "requested_native_window":a.native_window,"graph_spans":graph_spans,"project_preparation_ms":readiness,
            "project_stream_contiguous_ranges":bool(session and not a.restart_per_batch),
            "platform":platform.platform(), "affinity_cpus":len(os.sched_getaffinity(0)) if hasattr(os,"sched_getaffinity") else os.cpu_count(),

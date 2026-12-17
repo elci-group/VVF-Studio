@@ -65,6 +65,14 @@ A failed checkpoint never rolls back the edit; use an explicit checkpoint
 when you need a guaranteed saved revision. To list automatic checkpoints
 without opening the live project database: `python3 studio.py ./my-edit checkpoints`.
 
+### Recover in the browser
+
+From a healthy project, open **Operations → Open project recovery**. If
+the normal editor cannot start, run `python3 studio_recovery_ui.py ./my-edit`
+and open the printed loopback address. Select a committed automatic
+checkpoint. Studio restores to a fresh sibling folder; it does not
+replace your existing project or switch what the current editor is showing.
+
 ### Upgrade a legacy project without changing it
 
 Close the original V1 project, then run `python3 studio.py ./my-edit upgrade ./my-edit-v2`.

@@ -24,7 +24,7 @@
     "capability": "Atomic saves, autosave, undo, recovery, upgrade and rollback",
     "acceptance": "Kill or exhaust disk during every write phase; reopen last committed revision; migrate and restore versioned fixture projects without losing edits.",
     "status": "partial",
-    "evidence": "STUDIO-CLI.md#checkpoint-and-recover-a-project",
+    "evidence": "recovery_browser_trial.py",
     "owner": "Project integrity engineering"
   },
   {
@@ -35,7 +35,7 @@
     "capability": "Native responsive 4K timeline, not a fully rendered proxy",
     "acceptance": "Run 10-minute UHD24 exact single-stream reference with zero dropped frames after preroll and no full RGBV materialization; separately report UHD30/60, two layers, playback start, p95 seek and total memory.",
     "status": "partial",
-    "evidence": "docs/evidence/playback/README.md",
+    "evidence": "docs/evidence/playback/textured-native.md",
     "owner": "Playback performance"
   },
   {
@@ -133,8 +133,8 @@
     "benchmark": "Both",
     "capability": "Ripple, roll, slip, slide, trim, snapping and range edits",
     "acceptance": "Compare in/out points, gaps, transitions, linked tracks and undo/redo against golden edit decisions at sequence boundaries.",
-    "status": "open",
-    "evidence": null,
+    "status": "partial",
+    "evidence": "roll_trim_browser_trial.py",
     "owner": "Editing engineering"
   },
   {
@@ -386,8 +386,8 @@
     "benchmark": "Both",
     "capability": "OTIO, EDL, XML and AAF import/export and conform",
     "acceptance": "Round-trip reference projects against available rival installs; explicitly report unsupported constructs and preserve an interchange loss report.",
-    "status": "open",
-    "evidence": null,
+    "status": "partial",
+    "evidence": "docs/interchange.md",
     "owner": "Interchange engineering"
   },
   {

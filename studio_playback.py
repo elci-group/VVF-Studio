@@ -5,7 +5,8 @@ from pathlib import Path
 
 from studio import HEADER, StudioError, Video, index, require
 from studio_range import (
-    MAX_BATCH_BYTES, MAX_BATCH_FRAMES, MAX_NATIVE_WINDOW_BYTES, MAX_NATIVE_WINDOW_FRAMES,
+    DEFAULT_NATIVE_WORKERS, MAX_BATCH_BYTES, MAX_BATCH_FRAMES, MAX_NATIVE_WINDOW_BYTES,
+    MAX_NATIVE_WINDOW_FRAMES, MAX_NATIVE_WORKERS,
     stream_vvf_range,
 )
 
@@ -35,7 +36,7 @@ class TimelinePlayback:
             require(fingerprint(path) == before, "source changed while preparing playback")
             self.sources[identity] = path, project.asset(identity), before
 
-    def batches(self, first=0, end=None, batch=MAX_BATCH_FRAMES, stream=True, *, native_window=None):
+    def batches(self, first=0, end=None, batch=MAX_BATCH_FRAMES, stream=True, *, native_window=None, native_workers=None):
         first = index(first, "first frame")
         end = self.count if end is None else index(end, "exclusive end frame")
         if not first < end <= self.count or type(batch) is not int or not 1 <= batch <= MAX_BATCH_FRAMES:
@@ -43,6 +44,9 @@ class TimelinePlayback:
         if native_window is not None and (not stream or type(native_window) is not int
                                           or not 1 <= native_window <= MAX_NATIVE_WINDOW_FRAMES):
             raise StudioError("invalid window for continuous native streaming")
+        if native_workers is not None and (not stream or type(native_workers) is not int
+                                           or not 1 <= native_workers <= MAX_NATIVE_WORKERS):
+            raise StudioError("invalid worker count for continuous native streaming")
         frame_bytes = self.video.frame_bytes
         step = min(batch, MAX_BATCH_BYTES // frame_bytes)
         # A bigger native window amortises coded-brick parsing; host delivery
@@ -65,7 +69,8 @@ class TimelinePlayback:
                     offset = source_start+span_pos-left
                     require(fingerprint(path) == original, "immutable source changed during playback")
                     with closing(stream_vvf_range(self.project.vvf,path,video,offset,
-                                                  offset+span_end-span_pos,min(window,span_end-span_pos))) as native:
+                                                  offset+span_end-span_pos,min(window,span_end-span_pos),
+                                                  workers=native_workers or DEFAULT_NATIVE_WORKERS)) as native:
                         for pos in range(span_pos,span_end,step):
                             n = min(step,span_end-pos)
                             frames = tuple(islice(native,n))

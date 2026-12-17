@@ -1,0 +1,162 @@
+{
+  "scope": "Native decoder process only; no Studio, proxy, audio or presentation",
+  "encoded_bytes": 53100,
+  "video": {
+    "width": 3840,
+    "height": 2160,
+    "num": 1,
+    "den": 24,
+    "count": 16
+  },
+  "cpu_affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "cases": [
+    {
+      "window_frames": 8,
+      "workers": 2,
+      "timed": [
+        {
+          "first_frame_sec": 1.6716397980003421,
+          "first_frame_decoder_rss_kib": 196980,
+          "decoder_sampled_hwm_kib": 202764,
+          "decoder_rss_samples": 329,
+          "last_frame_sec": 3.589510222000172,
+          "total_process_sec": 3.606122675000279,
+          "decoder_rchar_mid": 2034755,
+          "decoder_rchar_last_before_exit": 2034755,
+          "decoded_tile_frames": 2880,
+          "decode_stage_telemetry": null,
+          "rgb8_sha256": null
+        },
+        {
+          "first_frame_sec": 1.2936715060000097,
+          "first_frame_decoder_rss_kib": 197712,
+          "decoder_sampled_hwm_kib": 202904,
+          "decoder_rss_samples": 279,
+          "last_frame_sec": 3.0592728670003453,
+          "total_process_sec": 3.0827362240002003,
+          "decoder_rchar_mid": 2034755,
+          "decoder_rchar_last_before_exit": 2034755,
+          "decoded_tile_frames": 2880,
+          "decode_stage_telemetry": null,
+          "rgb8_sha256": null
+        },
+        {
+          "first_frame_sec": 1.906814342999951,
+          "first_frame_decoder_rss_kib": 197836,
+          "decoder_sampled_hwm_kib": 202684,
+          "decoder_rss_samples": 312,
+          "last_frame_sec": 3.8072104390003005,
+          "total_process_sec": 3.828268577000017,
+          "decoder_rchar_mid": 2034755,
+          "decoder_rchar_last_before_exit": 2034755,
+          "decoded_tile_frames": 2880,
+          "decode_stage_telemetry": null,
+          "rgb8_sha256": null
+        }
+      ],
+      "median_total_sec": 3.606122675000279,
+      "median_first_frame_sec": 1.6716397980003421,
+      "untimed_independent_audit": {
+        "first_frame_sec": 1.143441022999923,
+        "first_frame_decoder_rss_kib": 196640,
+        "decoder_sampled_hwm_kib": 202928,
+        "decoder_rss_samples": 299,
+        "last_frame_sec": 3.233332636999876,
+        "total_process_sec": 3.233661091000158,
+        "decoder_rchar_mid": 2034755,
+        "decoder_rchar_last_before_exit": null,
+        "decoded_tile_frames": 2880,
+        "decode_stage_telemetry": [
+          {
+            "type": "summary",
+            "phase": 3,
+            "operation": "decode",
+            "count": 2,
+            "successes": 2,
+            "inclusive_elapsed_ns": 2496039010
+          }
+        ],
+        "rgb8_sha256": "0ad67c923434d1b6f35fba4406547cc593f6d05a2a18fa32a3bbf774c413e490"
+      }
+    },
+    {
+      "window_frames": 8,
+      "workers": 4,
+      "timed": [
+        {
+          "first_frame_sec": 0.9586993560001247,
+          "first_frame_decoder_rss_kib": 196692,
+          "decoder_sampled_hwm_kib": 208164,
+          "decoder_rss_samples": 203,
+          "last_frame_sec": 2.158034422000128,
+          "total_process_sec": 2.176496640000096,
+          "decoder_rchar_mid": 2034755,
+          "decoder_rchar_last_before_exit": 2034755,
+          "decoded_tile_frames": 2880,
+          "decode_stage_telemetry": null,
+          "rgb8_sha256": null
+        },
+        {
+          "first_frame_sec": 0.8332803109997258,
+          "first_frame_decoder_rss_kib": 195352,
+          "decoder_sampled_hwm_kib": 208104,
+          "decoder_rss_samples": 195,
+          "last_frame_sec": 2.113086662999649,
+          "total_process_sec": 2.1269854019997183,
+          "decoder_rchar_mid": 2034755,
+          "decoder_rchar_last_before_exit": 2034755,
+          "decoded_tile_frames": 2880,
+          "decode_stage_telemetry": null,
+          "rgb8_sha256": null
+        },
+        {
+          "first_frame_sec": 0.6751826750000873,
+          "first_frame_decoder_rss_kib": 197288,
+          "decoder_sampled_hwm_kib": 208132,
+          "decoder_rss_samples": 180,
+          "last_frame_sec": 2.0799161569998432,
+          "total_process_sec": 2.0928923950000353,
+          "decoder_rchar_mid": 2034755,
+          "decoder_rchar_last_before_exit": 2034755,
+          "decoded_tile_frames": 2880,
+          "decode_stage_telemetry": null,
+          "rgb8_sha256": null
+        }
+      ],
+      "median_total_sec": 2.1269854019997183,
+      "median_first_frame_sec": 0.8332803109997258,
+      "untimed_independent_audit": {
+        "first_frame_sec": 0.6956058619998657,
+        "first_frame_decoder_rss_kib": 198004,
+        "decoder_sampled_hwm_kib": 208128,
+        "decoder_rss_samples": 219,
+        "last_frame_sec": 2.56111444499993,
+        "total_process_sec": 2.561852422999891,
+        "decoder_rchar_mid": 2034755,
+        "decoder_rchar_last_before_exit": null,
+        "decoded_tile_frames": 2880,
+        "decode_stage_telemetry": [
+          {
+            "type": "summary",
+            "phase": 3,
+            "operation": "decode",
+            "count": 2,
+            "successes": 2,
+            "inclusive_elapsed_ns": 1283917493
+          }
+        ],
+        "rgb8_sha256": "0ad67c923434d1b6f35fba4406547cc593f6d05a2a18fa32a3bbf774c413e490"
+      }
+    }
+  ]
+}

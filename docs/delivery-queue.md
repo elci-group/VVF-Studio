@@ -31,3 +31,32 @@ has identical contents. The queue database is separate from project history.
 This is not mid-file encoder resumption, preset/watch-folder automation,
 cancellation of a running render, or a queue UI. Export remains subject to
 Studio's current formats, source validation, and local disk limits.
+
+## Named presets and short worker batches
+
+Use `presets` to list versioned contracts. Add `--preset ID` to `enqueue`:
+
+| Preset | Output |
+|---|---|
+| `h264-delivery@1` | Standard H.264/AAC MP4. Keeps source dimensions except for the standard even-pixel padding. Default for MP4. |
+| `h264-review-720p@1` | H.264/AAC review MP4, fitted within 1280×720. Requires even source dimensions; refuses timelines over 30 seconds or 1 GiB of decoded RGB work. |
+| `vvf-n0-master@1` | Verified exact VVF picture and PCM audio ZIP. Default for master. |
+
+```sh
+python3 studio_delivery_queue.py ./my-edit presets
+python3 studio_delivery_queue.py ./my-edit enqueue mp4 review.mp4 --preset h264-review-720p@1
+python3 studio_delivery_queue.py ./my-edit list --state queued
+python3 studio_delivery_queue.py ./my-edit --vvf /path/to/vvf drain --max-jobs 3
+```
+
+Jobs pin both the timeline revision and the full preset contract. Older jobs
+keep their original default route. A restarted worker refuses mismatched or
+unsupported saved presets rather than reinterpreting them; it also checks
+the verified receipt before completing a staged job. New preset contracts
+must use new versioned IDs, not modify an existing version in place.
+
+A drain processes at most 1–20 jobs and exits on an empty queue. The limit
+counts job attempts, not seconds; each job remains subject to existing
+encoder timeouts. For one-job control or to avoid waiting on a long queue,
+use `run-next`. `list --state running` also shows interrupted jobs awaiting
+recovery; that state does not guarantee a live worker.

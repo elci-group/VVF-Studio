@@ -12,6 +12,8 @@ MAX_FRAME_BYTES = 32 * 1024**2
 MAX_BATCH_BYTES = 112 * 1024**2
 MAX_BATCH_FRAMES = 4
 MAX_NATIVE_WINDOW_FRAMES = 8
+DEFAULT_NATIVE_WORKERS = 2
+MAX_NATIVE_WORKERS = 4
 MAX_NATIVE_WINDOW_BYTES = 192 * 1024**2
 FIELDS = ("width", "height", "num", "den", "count")
 META = re.compile(rb"width=(\d{1,10}) height=(\d{1,10}) frames=(\d{1,10}) timebase=(\d{1,10})/(\d{1,10})\r?\n?\Z")
@@ -81,7 +83,7 @@ def inspect_vvf(vvf_executable, source_path):
 inspect_vvf_metadata = inspect_vvf
 
 
-def _iter_range(vvf_executable, source_path, meta, start, end, window, timeout, *, streaming=False):
+def _iter_range(vvf_executable, source_path, meta, start, end, window, timeout, *, streaming=False, workers=DEFAULT_NATIVE_WORKERS):
     """Yields speculative frame arrivals; successful exhaustion verifies the range."""
     w, h, num, den, count = metadata_values(meta)
     if type(start) is not int or type(end) is not int or not 0 <= start < end <= count:
@@ -91,9 +93,11 @@ def _iter_range(vvf_executable, source_path, meta, start, end, window, timeout, 
     byte_limit = MAX_NATIVE_WINDOW_BYTES if streaming else MAX_BATCH_BYTES
     if end-start > 64 or type(window) is not int or not 1 <= window <= frame_limit or window * frame_bytes > byte_limit:
         raise RangeError("VVF request exceeds Studio's bounded range or window budget")
+    if type(workers) is not int or not 1 <= workers <= MAX_NATIVE_WORKERS:
+        raise RangeError("Invalid native worker count")
     cli = executable(vvf_executable)
     cmd = [cli, "decode", str(Path(source_path).resolve()), "-o", "-", "--start", str(start),
-           "--end", str(end), "--decode-n", "0", "--no-afro", "--workers", "2",
+           "--end", str(end), "--decode-n", "0", "--no-afro", "--workers", str(workers),
            "--window-frames", str(window)]
     with decoder_pipe(cmd, timeout) as out:
         if out.read(HEADER.size) != HEADER.pack(b"RGBV", w, h, num, den, end - start):
@@ -113,9 +117,10 @@ def iter_vvf_range(vvf_executable, source_path, meta, start, end):
     return _iter_range(vvf_executable, source_path, meta, start, end, end-start, 120)
 
 
-def stream_vvf_range(vvf_executable, source_path, meta, start, end, window):
+def stream_vvf_range(vvf_executable, source_path, meta, start, end, window, *,
+                     workers=DEFAULT_NATIVE_WORKERS):
     """One native process for up to 64 frames, with a separate bounded decode window."""
-    return _iter_range(vvf_executable, source_path, meta, start, end, window, 180, streaming=True)
+    return _iter_range(vvf_executable, source_path, meta, start, end, window, 180, streaming=True, workers=workers)
 
 
 def read_vvf_range(vvf_executable, source_path, meta, start, end):

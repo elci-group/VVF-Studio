@@ -106,6 +106,7 @@ function build(){
       e.setAttribute("aria-keyshortcuts",source?"ArrowLeft ArrowRight I O":"ArrowLeft ArrowRight I O Space");
     }
     if(n.id==="destination_detail")e.setAttribute("aria-live","polite");
+    if(n.id==="roll_back"||n.id==="roll_forward")e.setAttribute("aria-describedby","roll_detail");
     if(n.id==="insert_range"||n.id==="overwrite_range")
       e.setAttribute("aria-describedby","destination_detail "+(n.id==="insert_range"?"insert_effect":"overwrite_effect"));
     scene.append(e);
@@ -358,13 +359,22 @@ function editPlan(a,ss){
    overwrite:[replaced?"Replaces "+span(replaced):null,extension?"extends "+span(extension):null].filter(Boolean).join(" + ")+" · Upper clips unchanged",
  };
 }
+function rollInfo(right){
+ if(!right||right.group!=="base"||right.index===0||tick!==right.at)return null;
+ const left=state.graph.clips[right.index-1];
+ const frameCount=state.assets.find(a=>a.id===left.asset)?.video.count;
+ if(!frameCount)return null;
+ return {back:Math.min(left.out-left.in-1,right.in),
+         forward:Math.min(frameCount-left.out,right.out-right.in-1),
+         at:right.at,right:right.index};
+}
 function draw(){
  const a=state.assets.find(x=>x.id===assetId), c=selected(), t=c?c.in+tick-c.at:-1;
  const layer=c?.group==="layer", inClip=!!c&&t>=c.in&&t<c.out, inside=inClip&&t>c.in;
  const ss=sourceState(), job=state.jobs.at(-1);
  const marked=!!a&&ss.in!==null&&ss.out!==null&&ss.in<=ss.out;
  const range=ss ? "In "+(ss.in??"—")+" · Out "+(ss.out??"—")+(marked?" · "+(ss.out-ss.in+1)+" frames":"") : "No source range";
- const plan=editPlan(a,ss), canEdit=!!plan.source;
+ const plan=editPlan(a,ss), canEdit=!!plan.source, roll=rollInfo(c);
  const binding={
    project_name:state.project, revision:"REV "+String(state.revision).padStart(3,"0"),
    asset_audio_info:a?(a.audio?"Stereo PCM 48 kHz · follows V1":"Picture only · silence on V1"):"No source",
@@ -378,6 +388,8 @@ function draw(){
    playhead:clock(tick),duration:state.frames+" frames",
    source_playhead:ss?"F "+String(ss.tick).padStart(5,"0"):"No source",source_range:range,
    destination_detail:plan.destination||plan.reason,
+   roll_detail:roll?"V1 cut "+roll.at+" · Earlier "+roll.back+" / Later "+roll.forward+" frames":
+     "Select the start of a V1 clip after the first.",
    insert_effect:plan.insert||"Insert makes room on V1 and ripples upper video.",
    overwrite_effect:plan.overwrite||"Overwrite replaces V1 without moving upper video.",
    notice:notice||"Local project · no cloud delivery",
@@ -417,7 +429,7 @@ function draw(){
    clip_previous:state.graph.clips.length>1,clip_next:state.graph.clips.length>1,previous:tick>0,next:state.frames>0&&tick<state.frames,
    source_previous:!!a&&ss.tick>0,source_next:!!a&&ss.tick<a.video.count-1,
    source_seek:!!a,source_mark_in:!!a,source_mark_out:!!a,source_clear_marks:!!ss&&(ss.in!==null||ss.out!==null),
-   insert_range:canEdit,overwrite_range:canEdit,
+   insert_range:canEdit,overwrite_range:canEdit,roll_back:(roll?.back||0)>0,roll_forward:(roll?.forward||0)>0,
    seek:state.frames>0,play_toggle:state.frames>0,split:inside&&!layer,trim_begin:inClip&&!layer,trim_end:inClip&&!layer,delete:!!c&&!layer,
    undo:state.undo,redo:state.redo,layer_next:ranges().some(c=>c.group==="layer"),place_layer:!!a,
    move_layer:!!layer,split_layer:inside&&layer,delete_layer:!!layer,
@@ -501,6 +513,8 @@ async function act(id){
    return;
  }
  if(pending||$(id)?.disabled)return;
+ const rollControl=(id==="roll_back"||id==="roll_forward")&&document.activeElement===$(id);
+
  const c=selected(),t=c?c.in+tick-c.at:0, a=state.assets.find(a=>a.id===assetId);
  const ss=sourceState();
  const boundary=c?{[c.group==="layer"?"layer":"clip"]:c.index}:{};
@@ -572,8 +586,14 @@ async function act(id){
                 in:id==="trim_begin"?t:c.in,out:id==="trim_end"?t+1:c.out};break;
      case "delete":case "delete_layer":command={op:c.group==="layer"?"delete-layer":"delete",...boundary};break;
      case "move_layer":command={op:"move-layer",layer:c.index,track,at:tick};break;
+     case "roll_back":case "roll_forward":{
+       const roll=rollInfo(c),delta=id==="roll_back"?-1:1;
+       if(!roll||(delta===-1?roll.back:roll.forward)<1)throw Error("No source handle in that direction.");
+       command={op:"roll",right:roll.right,delta};break;
+     }
      case "undo":case "redo":command={op:id};break;
      case "ops_refresh":await refresh();tell("Project status refreshed.");break;
+     case "ops_recovery":location.href="/recovery";break;
      case "export_mp4":case "export_master":case "render":{
        pending=true;draw();
        const suffix={export_mp4:".mp4",export_master:".zip",render:".vvf"}[id];
@@ -590,9 +610,12 @@ async function act(id){
    if(command){
      pending=true;draw();
      const expected=state.revision;
-     await post("/edit",{command,revision:expected,id:idempotency()});
+     const committed=await post("/edit",{command,revision:expected,id:idempotency()});
      await refresh();
-     selectAt(tick);
+     if(command.op==="roll"&&state.revision===committed.revision){
+       const right=ranges().find(r=>r.group==="base"&&r.index===command.right);
+       select(right);
+     }else selectAt(tick);
      tell("Committed "+command.op.replaceAll("-"," ")+" · revision "+state.revision+".");
    }
  }catch(e){
@@ -601,6 +624,10 @@ async function act(id){
  }finally{
    pending=false;draw();
    const e=$(id);
+   if(rollControl&&document.activeElement===document.body){
+     const restore=e&&!e.disabled?e:$(id==="roll_back"?"roll_forward":"roll_back");
+     if(restore&&!restore.disabled)restore.focus({preventScroll:true});
+   }
    if(e?.disabled&&document.activeElement===document.body)$("nav_"+view)?.focus({preventScroll:true});
  }
 }

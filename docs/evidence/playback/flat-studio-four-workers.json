@@ -1,0 +1,61 @@
+{
+  "scope": "Headless Studio range delivery; no Goya rendering or display present, no audio",
+  "workload": [],
+  "target_fps": 24,
+  "batch_frames": 4,
+  "workers_per_call": 4,
+  "requested_native_window": 8,
+  "graph_spans": [
+    {
+      "first": 0,
+      "end": 16,
+      "source": "e4c7b05cca87",
+      "source_first": 0
+    }
+  ],
+  "project_preparation_ms": 11.2,
+  "project_stream_contiguous_ranges": true,
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "affinity_cpus": 9,
+  "measurements": [
+    {
+      "frames": 16,
+      "first_ready_ms": 1790.1,
+      "elapsed_ms": 4062.25,
+      "effective_fps": 3.939,
+      "late_frames_after_first_ready": 12,
+      "lateness_p95_ms": 1789.58,
+      "max_lateness_ms": 1789.58,
+      "has_two_seconds_of_source": false,
+      "meets_headless_deadlines": false
+    },
+    {
+      "frames": 16,
+      "first_ready_ms": 768.74,
+      "elapsed_ms": 2624.56,
+      "effective_fps": 6.096,
+      "late_frames_after_first_ready": 12,
+      "lateness_p95_ms": 1355.82,
+      "max_lateness_ms": 1355.82,
+      "has_two_seconds_of_source": false,
+      "meets_headless_deadlines": false
+    },
+    {
+      "frames": 16,
+      "first_ready_ms": 1295.98,
+      "elapsed_ms": 2507.01,
+      "effective_fps": 6.382,
+      "late_frames_after_first_ready": 9,
+      "lateness_p95_ms": 711.03,
+      "max_lateness_ms": 711.03,
+      "has_two_seconds_of_source": false,
+      "meets_headless_deadlines": false
+    }
+  ],
+  "median_effective_fps": 6.096,
+  "max_rss_mib_separate_not_additive": {
+    "host": 210.75,
+    "largest_waited_child": 210.75
+  },
+  "exact_reference_rgb8_sha256_untimed": "0ad67c923434d1b6f35fba4406547cc593f6d05a2a18fa32a3bbf774c413e490"
+}

@@ -1,6 +1,7 @@
 """Local durable delivery worker with revision-pinned exports and publication recovery."""
 import argparse
 from contextlib import contextmanager
+from dataclasses import asdict, dataclass
 import fcntl
 import json
 import os
@@ -9,14 +10,70 @@ import re
 import shutil
 import sqlite3
 import sys
+from types import MappingProxyType
 import uuid
 
-from studio import Codec, Project, StudioError, bounded_json, digest, publish, require, sync_dir
-from studio_delivery import export_master, export_mp4
+from studio import Codec, Project, StudioError, Video, bounded_json, digest, publish, require, sync_dir
+from studio_delivery import MAX_PROXY_WORK, export_master, export_mp4
 
 FORMATS = {"mp4": ".mp4", "master": ".zip"}
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,119}")
 JOB_ID = re.compile(r"[a-f0-9]{32}")
+STATES = ("queued", "running", "staged", "done", "failed", "cancelled")
+MAX_DRAIN_JOBS = 20
+
+
+@dataclass(frozen=True)
+class ExportPreset:
+    identifier: str
+    format: str
+    profile: str
+    # Zero limits mean the general exporter limits apply.
+    max_seconds: int = 0
+    max_rgb_bytes: int = 0
+    even_dimensions: bool = False
+
+    def validate(self, video):
+        if self.even_dimensions:
+            require(video.width % 2 == 0 and video.height % 2 == 0,
+                    "this preset requires even source dimensions")
+        require(not self.max_seconds or video.count * video.num <= self.max_seconds * video.den,
+                "timeline duration exceeds the selected preset limit")
+        require(not self.max_rgb_bytes or video.frame_bytes * video.count <= self.max_rgb_bytes,
+                "timeline RGB work exceeds the selected preset limit")
+
+
+# Versioned IDs are immutable: introduce a new ID when changing a contract.
+PRESETS = MappingProxyType({
+    p.identifier: p for p in (
+        ExportPreset("h264-delivery@1", "mp4", "delivery"),
+        ExportPreset("h264-review-720p@1", "mp4", "web-proxy", 30, MAX_PROXY_WORK, True),
+        ExportPreset("vvf-n0-master@1", "master", "exact"),
+    )
+})
+DEFAULT_PRESETS = MappingProxyType({"mp4": "h264-delivery@1", "master": "vvf-n0-master@1"})
+
+
+def export_preset(identifier, format):
+    require(format in DEFAULT_PRESETS, "unknown delivery format")
+    key = DEFAULT_PRESETS[format] if identifier is None else identifier
+    require(isinstance(key, str) and key in PRESETS, "unknown or unavailable delivery preset")
+    preset = PRESETS[key]
+    require(preset.format == format, "delivery preset is incompatible with the output format")
+    return preset
+
+
+def pinned_preset(snapshot, format):
+    if "delivery_preset" not in snapshot:
+        # Legacy queued/staged jobs used the default path before preset support.
+        return export_preset(None, format)
+    contract = snapshot["delivery_preset"]
+    require(isinstance(contract, dict) and isinstance(contract.get("identifier"), str),
+            "invalid pinned delivery preset")
+    preset = export_preset(contract["identifier"], format)
+    require(bounded_json(contract) == bounded_json(asdict(preset)),
+            "pinned delivery preset does not match the supported version")
+    return preset
 
 
 def directory(path):
@@ -63,15 +120,25 @@ class DeliveryQueue:
 
     def get(self, job):
         item = dict(self._row(job))
-        item.pop("snapshot")
+        snapshot = json.loads(item.pop("snapshot"))
+        item["preset"] = snapshot.get("delivery_preset", {}).get("identifier") if isinstance(
+            snapshot.get("delivery_preset", {}), dict) else None
+        if "delivery_preset" not in snapshot:
+            item["preset"] = DEFAULT_PRESETS[item["format"]]
         item.pop("sequence")
         if item["receipt"] is not None:
             item["receipt"] = json.loads(item["receipt"])
         return item
 
-    def list(self):
+    def list(self, state=None):
+        require(state is None or state in STATES, "unknown delivery state")
+        sql = "SELECT id FROM jobs"
+        args = ()
+        if state is not None:
+            sql += " WHERE state=?"
+            args = (state,)
         return [self.get(row["id"]) for row in
-                self.db.execute("SELECT id FROM jobs ORDER BY sequence").fetchall()]
+                self.db.execute(sql + " ORDER BY sequence", args).fetchall()]
 
     @staticmethod
     def _name(name, format):
@@ -79,12 +146,15 @@ class DeliveryQueue:
                 and name.endswith(FORMATS[format]), "invalid delivery name or format")
         return name
 
-    def enqueue(self, name, format):
+    def enqueue(self, name, format, *, preset=None):
         name = self._name(name, format)
+        profile = export_preset(preset, format)
         require(not os.path.lexists(self.output / name), "delivery target already exists")
         snap = self.project.state()
-        fmt, _ = self.project.validate(snap["graph"])
+        fmt, count = self.project.validate(snap["graph"])
         require(fmt is not None, "empty timeline")
+        profile.validate(Video(*fmt, count).validate())
+        snap["delivery_preset"] = asdict(profile)
         job = uuid.uuid4().hex
         try:
             self.db.execute("INSERT INTO jobs(id,name,format,snapshot,revision,state) VALUES(?,?,?,?,?,'queued')",
@@ -145,10 +215,17 @@ class DeliveryQueue:
         sync_dir(self.root)
         snap = json.loads(row["snapshot"])
         require(snap["revision"] == row["revision"], "delivery snapshot revision mismatch")
+        profile = pinned_preset(snap, row["format"])
+        fmt, count = self.project.validate(snap["graph"])
+        require(fmt is not None, "empty timeline")
+        profile.validate(Video(*fmt, count).validate())
         if row["format"] == "mp4":
-            receipt = export_mp4(self.project, stage, snapshot=snap)
+            receipt = export_mp4(self.project, stage, snapshot=snap, proxy=profile.profile == "web-proxy")
+            require(receipt["profile"] == profile.profile, "rendered MP4 did not use the pinned profile")
         else:
             receipt = export_master(self.project, codec or Codec(self.project.vvf), stage, snapshot=snap)
+            require(receipt["exact"], "rendered master was not exact")
+        receipt["preset"] = asdict(profile)
         require(receipt["revision"] == row["revision"], "delivery rendered the wrong revision")
         require(receipt["output_sha256"] == digest(stage), "staged delivery hash mismatch")
         self.db.execute("UPDATE jobs SET state='staged',receipt=? WHERE id=?",
@@ -158,6 +235,11 @@ class DeliveryQueue:
         require(not stage.parent.is_symlink() and stage.is_file() and not stage.is_symlink(),
                 "verified delivery stage missing or unsafe")
         receipt = json.loads(row["receipt"])
+        snap = json.loads(row["snapshot"])
+        profile = pinned_preset(snap, row["format"])
+        if "delivery_preset" in snap or "preset" in receipt:
+            require(bounded_json(receipt.get("preset")) == bounded_json(asdict(profile)),
+                    "verified stage preset differs from the queued job")
         require(stage.stat().st_size == receipt["bytes"] and digest(stage) == receipt["output_sha256"],
                 "verified delivery stage changed")
         if not os.path.lexists(output):
@@ -198,6 +280,17 @@ class DeliveryQueue:
                 pass
             return self.get(row["id"])
 
+    def drain(self, max_jobs, codec=None):
+        require(type(max_jobs) is int and 1 <= max_jobs <= MAX_DRAIN_JOBS,
+                f"delivery drain must process 1 to {MAX_DRAIN_JOBS} jobs")
+        results = []
+        for _ in range(max_jobs):
+            job = self.run_next(codec)
+            if job is None:
+                break
+            results.append(job)
+        return results
+
 
 def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
@@ -207,26 +300,35 @@ def main(argv=None):
     enqueue = sub.add_parser("enqueue")
     enqueue.add_argument("format", choices=FORMATS)
     enqueue.add_argument("filename")
+    enqueue.add_argument("--preset")
     for action in ("cancel", "retry", "show"):
         sub.add_parser(action).add_argument("job")
-    sub.add_parser("list")
+    sub.add_parser("list").add_argument("--state", choices=STATES)
+    sub.add_parser("presets")
     sub.add_parser("run-next")
+    sub.add_parser("drain").add_argument("--max-jobs", type=int, required=True)
     args = cli.parse_args(argv)
     project = None
     try:
         project = Project(args.project, vvf=args.vvf)
         with DeliveryQueue(project) as q:
             if args.command == "enqueue":
-                result = q.enqueue(args.filename, args.format)
+                result = q.enqueue(args.filename, args.format, preset=args.preset)
             elif args.command == "show":
                 result = q.get(args.job)
             elif args.command in ("cancel", "retry"):
                 result = getattr(q, args.command)(args.job)
             elif args.command == "list":
-                result = q.list()
+                result = q.list(args.state)
+            elif args.command == "presets":
+                result = [asdict(p) for p in PRESETS.values()]
+            elif args.command == "drain":
+                result = q.drain(args.max_jobs)
             else:
                 result = q.run_next()
         print(json.dumps(result, sort_keys=True))
+        if args.command == "drain":
+            return int(any(job["state"] == "failed" for job in result))
         return int(isinstance(result, dict) and result["state"] == "failed")
     except (StudioError, OSError, sqlite3.Error) as exc:
         print(str(exc), file=sys.stderr)

@@ -1,0 +1,16 @@
+:root{color-scheme:dark;font:16px/1.6 system-ui,sans-serif;background:#141a22;color:#eef4f7}
+body{margin:0}
+main{width:min(44rem,calc(100% - 2rem));margin:clamp(1rem,6vw,5rem) auto}
+header,section{padding:clamp(1rem,4vw,2rem);background:#202b37;border:1px solid #536372;border-radius:.85rem}
+header{margin-bottom:1rem}
+h1,h2,p{margin:.25rem 0 .75rem;overflow-wrap:anywhere}
+h1{font-size:clamp(1.75rem,4vw,2.4rem)}
+.brand{color:#9fe0d1;font-weight:650;letter-spacing:.04em}
+label{display:block;font-weight:600;margin:.8rem 0 .3rem}
+button,select{font:inherit;padding:.45rem .8rem;border:1px solid #839ca8;border-radius:.4rem;background:#33475a;color:inherit;margin:0 .4rem .3rem 0}
+button:disabled,select:disabled{opacity:.55}
+:focus-visible{outline:3px solid #a2edc9;outline-offset:3px}
+.confirm{max-width:36rem;margin:1.05rem 0}
+#restore{background:#216351;font-weight:650}
+#error{color:#ffb5a9}
+#result{padding:1rem;margin-top:1rem;border:1px solid #75b9a7;border-radius:.45rem}
