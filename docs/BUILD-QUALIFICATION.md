@@ -8,10 +8,7 @@ export STUDIO_DEPS_DIR="$(mktemp -d)"
 sh tools/build-deps.sh
 export VVF_STUDIO_TEST_VVF="$STUDIO_DEPS_DIR/target-vvf/release/vvf"
 export GOYA_STUDIO_BIN="$STUDIO_DEPS_DIR/target-goya/release/goya-studio"
-python3 mnle/validate.py
-python3 professional.py --check --goya "$GOYA_STUDIO_BIN"
-python3 -m unittest discover -s tests -v
-deliver --spec deliver.toml --strict
+deliver --spec deliver-qualification.toml --strict
 ```
 
 Studio pins the exact VVF, Goya and RUGID Git revisions. The public

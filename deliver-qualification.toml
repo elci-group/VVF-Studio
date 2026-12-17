@@ -1,0 +1,19 @@
+extends = "deliver.toml"
+
+[[command]]
+name = "Studio MNLE capability contract"
+cmd = ["python3", "tools/qualify.py", "mnle"]
+expect_exit = 0
+timeout_secs = 60
+
+[[command]]
+name = "Studio four GScene workspaces"
+cmd = ["python3", "tools/qualify.py", "gscene"]
+expect_exit = 0
+timeout_secs = 120
+
+[[command]]
+name = "Studio native regression suite without skips"
+cmd = ["python3", "tools/qualify.py", "native-suite"]
+expect_exit = 0
+timeout_secs = 600
