@@ -73,8 +73,8 @@
     "benchmark": "Both",
     "capability": "Mixed frame rate, VFR, interlace, rotation and pixel aspect",
     "acceptance": "Conform a mixed-timing timeline against independent frame and audio markers and document field order, resampling, display orientation and exactness boundaries.",
-    "status": "open",
-    "evidence": null,
+    "status": "partial",
+    "evidence": "docs/media-ingest.md",
     "owner": "Ingest engineering"
   },
   {
@@ -129,7 +129,7 @@
     "capability": "Source and program monitors, three-point editing, insert and overwrite",
     "acceptance": "Verify explicit source/timeline ranges, track patching, overwrite vs ripple behaviour and one-step undo.",
     "status": "partial",
-    "evidence": "edit_preflight_browser_trial.py",
+    "evidence": "track_patch_browser_trial.py",
     "owner": "Editing engineering"
   },
   {

@@ -37,19 +37,24 @@ def _stat(path):
         return None, True
 
 
+
+def validate_asset_filters(*, query="", representation=None, audio=None, width=None, height=None):
+    """Report invalid filters before querying or saving a collection."""
+    _check(isinstance(query, str) and len(query) <= MAX_QUERY, "asset query exceeds 160 characters")
+    _check(representation is None or representation in PIC, "unknown asset representation filter")
+    _check(audio is None or audio in AUDIO, "unknown asset audio observation filter")
+    for number in (width, height):
+        _check(number is None or (type(number) is int and 1 <= number <= 2**32-1),
+               "asset dimensions must be positive u32 pixels")
+
 def asset_search(root, *, query="", representation=None, audio=None,
                  width=None, height=None, after=None, limit=DEFAULT_LIMIT):
     """Return no more than `limit` media records from a single SQLite snapshot.
 
     Picture and audio state describe paths and audio length, never media hashes.
     """
-    _check(isinstance(query, str) and len(query) <= MAX_QUERY, "asset query exceeds 160 characters")
-    _check(representation is None or representation in PIC, "unknown asset representation filter")
-    _check(audio is None or audio in AUDIO, "unknown asset audio observation filter")
+    validate_asset_filters(query=query, representation=representation, audio=audio, width=width, height=height)
     _check(type(limit) is int and 1 <= limit <= MAX_LIMIT, "asset search limit must be 1..200")
-    for number in (width, height):
-        _check(number is None or (type(number) is int and 1 <= number <= 2**32-1),
-               "asset dimensions must be positive u32 pixels")
     _check(after is None or (isinstance(after, str) and ASSET_ID.fullmatch(after)),
            "asset cursor must be a lowercase 64-digit asset ID")
     root = Path(root).resolve(strict=True)

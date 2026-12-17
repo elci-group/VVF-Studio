@@ -73,7 +73,8 @@
     @button move_layer { position: (1266, 447, 0); extent: (145, 34, 0); fill: #233143; text: "Move here"; text-size: 14 }
     @button split_layer { position: (1113, 489, 0); extent: (145, 34, 0); fill: #233143; text: "Split layer"; text-size: 14 }
     @button delete_layer { position: (1266, 489, 0); extent: (145, 34, 0); fill: #66343E; text: "Remove layer"; text-size: 14 }
-    @cell layer_scope { position: (1113, 533, 0); extent: (298, 35, 0); fill: #9FAEC1; text: "Upper layers replace picture only."; text-size: 13 }
+    @button patch_layer { position: (1113, 531, 0); extent: (145, 35, 0); fill: #193C3D; text: "Overwrite V2"; text-size: 13 }
+    @cell patch_scope { position: (1266, 531, 0); extent: (145, 35, 0); fill: #9FAEC1; text: "Mark Source In/Out"; text-size: 11 }
     @cell timeline_pane { position: (12, 593, 0); extent: (1416, 254, 0); fill: #131922 }
     @cell timeline_title { position: (28, 601, 0); extent: (92, 36, 0); fill: #EFF4FA; text: "Timeline"; text-size: 17 }
     @cell duration { position: (128, 601, 0); extent: (85, 36, 0); fill: #54E2C0; text: "0 frames"; text-size: 14 }

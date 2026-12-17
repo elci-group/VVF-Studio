@@ -455,6 +455,38 @@ class Project:
                             else:
                                 rippled.append(layer)
                         graph["layers"] = rippled
+                elif op == "overwrite-layer-range":
+                    require(set(command) == {"op", "asset", "track", "at", "in", "out"},
+                            "unexpected upper overwrite fields")
+                    asset = self.asset(command["asset"])
+                    track = index(command["track"], "upper picture track")
+                    at = index(command["at"], "timeline start")
+                    start, stop = index(command["in"], "source in"), index(command["out"], "source out")
+                    require(1 <= track <= 31, "choose a picture track from V2 to V32")
+                    require(start < stop <= asset.count, "upper overwrite source range outside asset")
+                    end = at + stop - start
+                    base_length = sum(c["out"] - c["in"] for c in clips)
+                    require(end <= base_length, "upper overwrite must fit within V1")
+                    # Legacy same-track overlaps sort by interval end. Carving an
+                    # ambiguous lane could change its picture outside this edit.
+                    layers = graph.get("layers", [])
+                    lane_end = 0
+                    for c in sorted((c for c in layers if c["track"] == track), key=lambda c: c["at"]):
+                        require(c["at"] >= lane_end, "resolve overlapping clips on the target track first")
+                        lane_end = c["at"] + c["out"] - c["in"]
+                    output = []
+                    for c in layers:
+                        pos = c["at"]
+                        tail = pos + c["out"] - c["in"]
+                        if c["track"] != track or tail <= at or pos >= end:
+                            output.append(c)
+                            continue
+                        if pos < at:
+                            output.append(dict(c, out=c["in"] + at - pos))
+                        if tail > end:
+                            output.append(dict(c, at=end, **{"in": c["in"] + end - pos}))
+                    output.append(dict(asset=command["asset"], track=track, at=at, **{"in": start, "out": stop}))
+                    graph["layers"] = output
                 elif op == "place":
                     require(set(command) == {"op", "asset", "in", "out", "track", "at"}, "unexpected command fields")
                     graph.setdefault("layers", []).append({k: v for k, v in command.items() if k != "op"})

@@ -23,11 +23,26 @@ Keyset order uses the existing ID index; only a page of result rows is returned.
 python3 -m unittest discover -s tests -p test_asset_search.py -v
 ```
 
-This feature does not yet add editable bins, saved smart collections, new metadata/marker/subclip schemas, or replacement of Studio’s existing import and source-selection panel.
+## Saved searches
+
+After setting your filters, enter a **Collection name** and choose **Save current filters**. Choose a saved collection and **Open** to apply its filters to the latest catalogue, starting on page 1. **Rename** keeps the same collection ID. **Remove** asks for confirmation and removes only the definition.
+
+The project-local store holds up to 128 named filter definitions with stable IDs. It uses a separate versioned SQLite database, is tied to the V2 project identity, and does not change the edit journal, sources, or audio/video files. Names must be unique after Unicode normalization and case folding. No files are duplicated and newly imported media can match on the next search.
+
+Saved searches reopen with the project. Studio's edit checkpoints protect the project's timeline database, not this separate saved-search store. Keep the .studio-catalog folder if you make a full project-folder backup and need saved searches carried forward.
+
+This feature does not add manually curated bins, new metadata/marker/subclip schemas, or replacement of Studio’s existing import and source-selection panel.
 
 
 Run the browser flow against a real Goya build and Chromium (with Playwright available), using the 10,000-asset fixture:
 
 ```sh
 GOYA_STUDIO_BIN=/path/to/goya-studio CHROMIUM=/path/to/chromium python3 asset_catalog_browser_trial.py
+```
+
+
+Exercise persistence, query application, rename and removal in Chromium:
+
+```sh
+GOYA_STUDIO_BIN=/path/to/goya-studio CHROMIUM=/path/to/chromium python3 collections_browser_trial.py
 ```

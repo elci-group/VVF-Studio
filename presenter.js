@@ -113,6 +113,7 @@ function build(){
     }
     if(n.id==="destination_detail")e.setAttribute("aria-live","polite");
     if(n.id==="roll_back"||n.id==="roll_forward")e.setAttribute("aria-describedby","roll_detail");
+    if(n.id==="patch_layer")e.setAttribute("aria-describedby","patch_scope");
     if(n.id==="insert_range"||n.id==="overwrite_range"){
       e.setAttribute("aria-describedby","destination_detail "+(n.id==="insert_range"?"insert_effect":"overwrite_effect")+" edit_drag_hint");
       e.setAttribute("aria-label",n.text);
@@ -534,6 +535,21 @@ function rollInfo(right){
          forward:Math.min(frameCount-left.out,right.out-right.in-1),
          at:right.at,right:right.index};
 }
+function patchPlan(source){
+ const name="V"+(track+1);
+ if(!source)return {detail:name+" · mark Source In/Out"};
+ const end=source.at+source.out-source.in;
+ if(end>baseLength())return {detail:name+" · range must fit V1"};
+ const lane=(state.graph.layers||[]).filter(c=>c.track===track).sort((a,b)=>a.at-b.at);
+ let priorEnd=0,affected=0;
+ for(const c of lane){
+   if(c.at<priorEnd)return {detail:name+" · resolve overlaps first"};
+   priorEnd=c.at+c.out-c.in;
+   if(c.at<end&&priorEnd>source.at)affected++;
+ }
+ return {source:{...source,track},
+   detail:name+" · frames "+source.at+"–"+(end-1)+"\n"+affected+" affected · A1 unchanged"};
+}
 function paintEditImpact(plan){
  const details={
    destination_detail:plan.destination||plan.reason,
@@ -593,6 +609,7 @@ function draw(){
  const marked=!!a&&ss.in!==null&&ss.out!==null&&ss.in<=ss.out;
  const range=ss ? "In "+(ss.in??"—")+" · Out "+(ss.out??"—")+(marked?" · "+(ss.out-ss.in+1)+" frames":"") : "No source range";
  const plan=editPlan(a,ss), canEdit=!!plan.source, roll=rollInfo(c), slip=slipInfo(c), slide=slideInfo(c);
+ const patch=patchPlan(plan.source);
  const binding={
    project_name:state.project, revision:"REV "+String(state.revision).padStart(3,"0"),
    asset_audio_info:a?(a.audio?"Stereo PCM 48 kHz · follows V1":"Picture only · silence on V1"):"No source",
@@ -604,6 +621,7 @@ function draw(){
    asset_name:a?a.label:"No media selected",asset_info:a? a.representation+" / "+a.video.width+" × "+a.video.height+" / "+a.video.count+" F":"No source",
    clip_info:c?label(c.asset)+" · source "+c.in+"–"+c.out+" · "+(c.out-c.in)+" frames":"Select a timeline clip.",
    track_info:"TARGET V"+(track+1)+(c?" / SELECTED V"+(c.track+1):""),
+   patch_layer:"Overwrite V"+(track+1),patch_scope:patch.detail,
    playhead:clock(tick),duration:state.frames+" frames",
    source_playhead:ss?"F "+String(ss.tick).padStart(5,"0"):"No source",source_range:range,
    roll_detail:roll?"V1 cut "+roll.at+" · Earlier "+roll.back+" / Later "+roll.forward+" frames":
@@ -649,7 +667,7 @@ function draw(){
    slip_edit:!!slip&&(slip.minimum<0||slip.maximum>0),
    slide_edit:!!slide&&(slide.minimum<0||slide.maximum>0),
    seek:state.frames>0,play_toggle:state.frames>0,split:inside&&!layer,trim_begin:inClip&&!layer,trim_end:inClip&&!layer,delete:!!c&&!layer,
-   undo:state.undo,redo:state.redo,layer_next:ranges().some(c=>c.group==="layer"),place_layer:!!a,
+   undo:state.undo,redo:state.redo,layer_next:ranges().some(c=>c.group==="layer"),place_layer:!!a,patch_layer:!!patch.source,
    move_layer:!!layer,split_layer:inside&&layer,delete_layer:!!layer,
    render:!!state.codec&&state.frames>0&&job?.status!=="running",
    export_master:!!state.codec&&state.frames>0&&job?.status!=="running",
@@ -819,6 +837,11 @@ async function act(id, payload){
                 in:id==="trim_begin"?t:c.in,out:id==="trim_end"?t+1:c.out};break;
      case "delete":case "delete_layer":command={op:c.group==="layer"?"delete-layer":"delete",...boundary};break;
      case "move_layer":command={op:"move-layer",layer:c.index,track,at:tick};break;
+     case "patch_layer":{
+       const patch=patchPlan(editPlan(a,ss).source);
+       if(!patch.source)throw Error(patch.detail);
+       command={op:"overwrite-layer-range",...patch.source};break;
+     }
      case "slip_edit":case "slide_edit":{
        const kind=id==="slide_edit"?"slide":"slip";
        const draft=kind==="slide"?slideInfo(c):slipInfo(c);

@@ -170,3 +170,20 @@ on either button still edits at the current Program playhead.
 
 Run `python edit_snap_browser_trial.py` with the same
 `GOYA_STUDIO_BIN` and `CHROMIUM` settings as for the keyboard trial.
+
+### Overwrite a chosen upper picture track
+
+Mark a Source range, choose a track from **V2** through **V32** with its
+timeline track header or **Next track**, then seek the Program playhead
+to the destination. **Overwrite Vn** shows the target frames and how many
+clips the edit affects. It inserts the marked picture on that track,
+trimming, splitting, or removing only overlapping clips on the target.
+The edit never shifts other clips or replaces linked A1 audio.
+
+The full range must fit inside V1. Resolve any existing overlapping
+clips on the target track before patching; other tracks are untouched.
+Undo or Redo treats the entire patch as one edit. For automation, pass
+`{"op":"overwrite-layer-range","asset":"ASSET_ID","track":2,"at":4,"in":1,"out":5}`
+as CLI edit command JSON: track 2 means V3 and source Out is exclusive.
+Run `python track_patch_browser_trial.py` with the same `GOYA_STUDIO_BIN`
+and `CHROMIUM` settings as for the keyboard trial.

@@ -82,3 +82,124 @@ next.addEventListener("click", () => {
     }
 });
 load();
+
+const picker = get("collection-picker"), collectionName = get("collection-name");
+const collectionStatus = get("collection-status"), collectionError = get("collection-error");
+const collectionDialog = get("collection-confirm");
+let collectionItems = [], collectionsBusy = true, collectionReady = false, removalId = null;
+
+function collectionSelected() {
+    return collectionItems.find(item => item.id === picker.value);
+}
+
+function collectionButtons() {
+    const blocked = collectionsBusy || !collectionReady;
+    const selected = !!collectionSelected();
+    picker.disabled = blocked;
+    collectionName.disabled = blocked;
+    get("collection-save").disabled = blocked || !collectionName.value.trim();
+    get("collection-open").disabled = blocked || !selected;
+    get("collection-rename").disabled = blocked || !selected || !collectionName.value.trim();
+    get("collection-remove").disabled = blocked || !selected;
+}
+
+function renderCollections(selection = "") {
+    picker.replaceChildren(new Option("Choose a saved search", ""),
+        ...collectionItems.map(item => new Option(item.name, item.id)));
+    picker.value = selection;
+}
+
+async function collectionRequest(command = null) {
+    const headers = {"X-Studio-Token": token};
+    const options = {headers, credentials:"same-origin", cache:"no-store"};
+    if (command) {
+        headers["Content-Type"] = "application/json";
+        Object.assign(options, {method:"POST", body:JSON.stringify(command)});
+    }
+    const response = await fetch("/asset-collections", options);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "The saved search could not be updated.");
+    return data;
+}
+
+async function loadCollections() {
+    try {
+        const data = await collectionRequest();
+        collectionItems = data.collections;
+        collectionReady = true;
+        renderCollections();
+    } catch (problem) {
+        collectionError.textContent = problem.message;
+    } finally {
+        collectionsBusy = false;
+        collectionButtons();
+    }
+}
+
+async function submitCollection(command) {
+    if (collectionsBusy || !collectionReady) return;
+    collectionsBusy = true;
+    collectionButtons();
+    collectionStatus.textContent = "";
+    collectionError.textContent = "";
+    try {
+        const data = await collectionRequest(command);
+        collectionItems = data.collections;
+        renderCollections(command.op === "remove" ? "" : data.id);
+        collectionName.value = collectionSelected()?.name || "";
+        collectionStatus.textContent = {save:"Saved search added.", rename:"Saved search renamed.",
+            remove:"Saved search removed. Media unchanged."}[command.op];
+    } catch (problem) {
+        collectionError.textContent = problem.message;
+    } finally {
+        collectionsBusy = false;
+        collectionButtons();
+    }
+}
+
+function currentFilters() {
+    const filters = {};
+    for (const [k,v] of new FormData(form)) {
+        const cleaned = String(v).trim();
+        if (cleaned) filters[k] = (k === "width" || k === "height") ? Number(cleaned) : cleaned;
+    }
+    return filters;
+}
+
+function openCollection() {
+    const selected = collectionSelected();
+    if (!selected) return;
+    for (const key of ["query", "representation", "audio", "width", "height"])
+        form.elements.namedItem(key).value = selected.filters[key] ?? "";
+    collectionError.textContent = "";
+    collectionStatus.textContent = "Opened " + selected.name + ".";
+    search();
+}
+
+picker.addEventListener("change", () => {
+    collectionName.value = collectionSelected()?.name || "";
+    collectionButtons();
+});
+collectionName.addEventListener("input", collectionButtons);
+get("collection-open").addEventListener("click", openCollection);
+get("collection-save").addEventListener("click", () => {
+    if (form.reportValidity()) submitCollection({op:"save", name:collectionName.value, filters:currentFilters()});
+});
+get("collection-rename").addEventListener("click", () => {
+    const selected = collectionSelected();
+    if (selected) submitCollection({op:"rename", id:selected.id, name:collectionName.value});
+});
+get("collection-remove").addEventListener("click", () => {
+    const selected = collectionSelected();
+    if (!selected) return;
+    removalId = selected.id;
+    get("collection-remove-help").textContent = "Remove " + selected.name + "? The source media will stay in the project.";
+    collectionDialog.returnValue = "";
+    collectionDialog.showModal();
+});
+collectionDialog.addEventListener("close", () => {
+    const id = removalId;
+    removalId = null;
+    if (collectionDialog.returnValue === "remove" && id) submitCollection({op:"remove", id});
+});
+loadCollections();

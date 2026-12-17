@@ -37,3 +37,24 @@ instead of being dropped or resized. The images must be non-interlaced
 opaque RGB8; image I/O is bounded and originals are never changed.
 The PNG sequence currently uses the CLI; DPX/EXR and other precision or
 colour-managed image sequences are not accepted by this path.
+
+## Variable cadence and camera orientation
+
+Studio normalises variable presentation timestamps to the selected
+constant frame rate using FFmpeg's nearest-timestamp rule. This can
+duplicate or drop frames; it is not optical-flow interpolation or an
+original-cadence preservation export. Audio must still have a common
+zero start and is conformed to the resulting frame boundaries.
+
+A pure quarter-turn display rotation is applied to the pixels before
+frame-rate normalisation. For 90° and 270° the stored dimensions swap.
+Non-square-pixel, interlaced, flipped, scaled or translated display
+metadata is refused rather than silently distorted. Normalise those
+sources intentionally before importing them.
+
+Tests verify a known timeline of VFR frame timestamps and a tagged RGB8
+portrait fixture against independently assembled frame bytes. That
+evidence does not qualify deinterlacing, arbitrary aspect conversion,
+or automatic sync repair.
+
+[FFmpeg rotation and filtering documentation](https://ffmpeg.org/ffmpeg.html)

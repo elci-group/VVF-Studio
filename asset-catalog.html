@@ -31,6 +31,31 @@
 <button type="submit">Search</button>
 <button type="reset">Clear filters</button>
 </form>
+<section aria-labelledby="collection-title" class="saved">
+<h2 id="collection-title">Saved searches</h2>
+<p>Keep a named set of filters. It will look up the latest matching media each time you open it.</p>
+<div class="collection-controls">
+<label for="collection-picker">Collection
+<select id="collection-picker" aria-label="Saved collection" disabled><option value="">Loading…</option></select></label>
+<button id="collection-open" type="button" disabled>Open</button>
+<label for="collection-name">Collection name
+<input id="collection-name" type="text" maxlength="64" placeholder="e.g. Interview rushes"></label>
+<button id="collection-save" type="button" disabled>Save current filters</button>
+<button id="collection-rename" type="button" disabled>Rename</button>
+<button id="collection-remove" type="button" disabled>Remove…</button>
+</div>
+<p id="collection-status" role="status" aria-live="polite"></p>
+<p id="collection-error" role="alert"></p>
+</section>
+<dialog id="collection-confirm" aria-labelledby="collection-confirm-title">
+<form method="dialog">
+<h2 id="collection-confirm-title">Remove saved search?</h2>
+<p id="collection-remove-help"></p>
+<div class="confirm-actions">
+<button value="cancel" autofocus>Cancel</button><button value="remove">Remove saved search</button>
+</div>
+</form>
+</dialog>
 <section aria-labelledby="results-title">
 <header class="section-head">
 <h2 id="results-title">Matching assets</h2>

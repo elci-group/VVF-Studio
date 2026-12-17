@@ -54,7 +54,7 @@ async def run():
                 page.on("request", lambda r: fetches.append(r.url))
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 await page.goto("/asset-catalog")
-                await expect(page.get_by_role("status")).to_have_text("Page 1 · 25 result(s)")
+                await expect(page.locator("#status")).to_have_text("Page 1 · 25 result(s)")
                 await page.get_by_label("Label or asset ID").fill("ARCHIVE ÉDITION")
                 await page.get_by_label("Width", exact=True).fill("3840")
                 await page.get_by_label("Height", exact=True).fill("2160")
@@ -67,14 +67,14 @@ async def run():
                     await page.screenshot(path=screen)
                 assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 await page.get_by_role("button", name="Next page").click()
-                await expect(page.get_by_role("status")).to_have_text("Page 2 · 25 result(s)")
+                await expect(page.locator("#status")).to_have_text("Page 2 · 25 result(s)")
                 assert await page.locator("#results code").all_text_contents() == expected[25:50]
                 await page.get_by_role("button", name="Previous page").click()
-                await expect(page.get_by_role("status")).to_have_text("Page 1 · 25 result(s)")
+                await expect(page.locator("#status")).to_have_text("Page 1 · 25 result(s)")
                 assert await page.locator("#results code").all_text_contents() == expected[:25]
                 await page.get_by_label("Label or asset ID").fill("No such asset 9276")
                 await page.get_by_role("button", name="Search", exact=True).click()
-                await expect(page.get_by_role("status")).to_have_text("No matching assets.")
+                await expect(page.locator("#status")).to_have_text("No matching assets.")
                 assert not any(url.endswith("/state") for url in fetches), fetches
                 assert not errors, errors
                 shell = await browser.new_page(base_url=shell_url, viewport={"width": 1440, "height": 900})
@@ -82,7 +82,7 @@ async def run():
                 await shell.locator("body[data-ready=true]").wait_for()
                 await shell.get_by_role("button", name="Search media").click()
                 await expect(shell.get_by_role("heading", name="Media catalogue")).to_be_visible()
-                await expect(shell.get_by_role("status")).to_have_text("No matching assets.")
+                await expect(shell.locator("#status")).to_have_text("No matching assets.")
                 await browser.close()
         finally:
             for server in servers:

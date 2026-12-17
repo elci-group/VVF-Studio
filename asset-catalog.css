@@ -23,3 +23,12 @@ button:disabled{opacity:.55}
 .asset-id{display:block;color:#aabfcb;font-size:.8rem}
 nav{display:flex;gap:.65rem;flex-wrap:wrap}
 #error{color:#ffb5a9}
+
+.collection-controls{display:flex;align-items:end;gap:.65rem;flex-wrap:wrap}
+.collection-controls label{flex:1 1 11rem}
+.collection-controls input,.collection-controls select{width:100%}
+#collection-error{color:#ffb5a9}
+#collection-confirm{max-width:min(36rem,calc(100% - 2rem));padding:0;background:#202b37;color:#eef4f7;border:1px solid #536372;border-radius:.85rem}
+#collection-confirm form{display:block;margin:0;border:0}
+#collection-confirm::backdrop{background:#071019b0}
+.confirm-actions{display:flex;gap:.65rem;flex-wrap:wrap}

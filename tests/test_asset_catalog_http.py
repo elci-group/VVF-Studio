@@ -40,10 +40,15 @@ class AssetCatalogHTTPTest(unittest.TestCase):
         self.worker.join()
         self.workspace.close()
 
-    def request(self, method, path, headers=None):
+    def request(self, method, path, headers=None, payload=None):
         connection = HTTPConnection(self.host, timeout=5)
         try:
-            connection.request(method, path, headers=headers or {})
+            actual = dict(headers or {})
+            body = None
+            if payload is not None:
+                actual["Content-Type"] = "application/json"
+                body = json.dumps(payload)
+            connection.request(method, path, body=body, headers=actual)
             response = connection.getresponse()
             return response.status, response.read(), dict(response.getheaders())
         finally:
@@ -79,3 +84,19 @@ class AssetCatalogHTTPTest(unittest.TestCase):
         self.assertEqual(code, 400)
         self.assertIn("use recovery", json.loads(body)["error"])
         self.assertNotIn(str(self.workspace.root), body.decode())
+
+    def test_saved_search_writes_require_session_origin_and_exact_command_fields(self):
+        command = {"op":"save", "name":"Aircheck", "filters":{"query":"river", "width":3840}}
+        route = "/asset-collections"
+        self.assertEqual(self.request("GET", route)[0], 400)
+        self.assertEqual(self.request("POST", route, payload=command)[0], 400)
+        self.assertEqual(self.request("POST", route, {"Cookie":self.valid["Cookie"]}, command)[0], 400)
+        self.assertEqual(self.request("POST", route, {**self.valid, "Origin":"https://other.invalid"}, command)[0], 400)
+        self.assertEqual(self.request("POST", route, self.valid, {**command, "path":"/tmp/elsewhere"})[0], 400)
+        self.assertEqual(json.loads(self.request("GET", route, self.valid)[1]), {"collections":[]})
+        code, raw, _ = self.request("POST", route, self.valid, command)
+        self.assertEqual(code, 200)
+        created = json.loads(raw)
+        saved, = created["collections"]
+        self.assertEqual(saved, {"id": created["id"], "name":"Aircheck", "filters":command["filters"]})
+        self.assertEqual(json.loads(self.request("GET", route, self.valid)[1]), {"collections":[saved]})

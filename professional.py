@@ -29,7 +29,7 @@ ID = r'[a-z][a-z0-9_]*'
 SCENE = re.compile(r'(@ontology|@cell|@button|@input)|("(?:[^"\\]|\\.)*")|(#\w+)|([{}])|([^\s{}"]+)')
 POS = r'\(([-\d.]+),\s*([-\d.]+),\s*[-\d.]+\s*\)'
 MUTATIONS = {"undo", "redo", "append", "place", "move-layer", "trim-layer",
-             "delete-layer", "split-layer", "split", "delete", "trim", "insert-range", "overwrite-range", "roll", "slip", "slide"}
+             "delete-layer", "split-layer", "split", "delete", "trim", "insert-range", "overwrite-range", "roll", "slip", "slide", "overwrite-layer-range"}
 
 
 def parse_scene(src):
@@ -512,6 +512,16 @@ def make_server(work, collection, port, *, recovery_only=False):
                 elif parsed.path in {"/asset-catalog.js","/asset-catalog.css"}:
                     self.reply(200,(ROOT/parsed.path[1:]).read_bytes(),
                                "text/javascript" if parsed.path.endswith(".js") else "text/css")
+                elif parsed.path == "/asset-collections":
+                    import sqlite3
+                    from studio_catalog_collections import list_collections
+                    self.allowed(True)
+                    require(not parsed.query, "Unexpected saved collection query")
+                    try:
+                        result = list_collections(work.root)
+                    except (OSError, sqlite3.Error) as error:
+                        raise StudioError("Saved collections are not readable. Check the project and file permissions.") from error
+                    self.reply(200, {"collections": result})
                 elif parsed.path == "/asset-search":
                     import sqlite3
                     from studio_asset_search import asset_search
@@ -586,6 +596,14 @@ def make_server(work, collection, port, *, recovery_only=False):
                 if self.path == "/recovery-restore":
                     self.reply(200,recovery.restore(self.read_json()))
                 elif recovery_only: self.reply(404,{"error":"Unknown recovery route"})
+                elif self.path == "/asset-collections":
+                    import sqlite3
+                    from studio_catalog_collections import change_collection
+                    try:
+                        result = change_collection(work.root, self.read_json())
+                    except (OSError, sqlite3.Error) as error:
+                        raise StudioError("Saved collection change failed. Check free disk space and file permissions.") from error
+                    self.reply(200, result)
                 elif self.path=="/edit": self.reply(200,work.edit(self.read_json()))
                 elif self.path=="/gbr-preview":
                     self.reply(200,work.prepare_gbr(self.read_json()))
