@@ -1,0 +1,16 @@
+{
+  "goya_source_monitor_pass": true,
+  "cancel_reaped_worker": true,
+  "stale_cancel_rejected": true,
+  "unauthenticated_cancel_rejected": true,
+  "native_first_and_after_toggle": true,
+  "stale_proxy_falls_back_to_labelled_original": true,
+  "exact_export_unchanged": true,
+  "emulated_cpu_rate": 4,
+  "proxy_seek_smoke_ms": [
+    205.1645039991854,
+    93.39109499978804,
+    101.3127699998222
+  ],
+  "scope": "Actual Goya-compiled Chromium interaction. CPU throttle is emulation, not low-end hardware."
+}

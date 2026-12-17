@@ -36,6 +36,7 @@
       "redo",
       "source_monitor_surface",
       "source_proxy_toggle",
+      "source_proxy_status",
       "source_range",
       "source_playhead",
       "source_seek_value",

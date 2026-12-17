@@ -62,9 +62,34 @@ async def run(args):
                     cmd=normal(asset,target)
                     return [sys.executable,"-c","import os,sys,time; time.sleep(2); os.execv(sys.argv[1],sys.argv[1:])",*cmd]
 
+                status=page.locator("#source_proxy_status")
+                import sys
+                slow=[sys.executable,"-c","import time; time.sleep(120)"]
+                with patch.object(work.source_proxy_session,"_command",return_value=slow):
+                    await control.click()
+                await expect(control).to_have_text("Cancel proxy")
+                await expect(status).to_have_text("Preparing proxy · original active")
+                first=work.source_proxy_session.snapshot()
+                first_proc=work.source_proxy_session.proc
+                first_dir=Path(work.source_proxy_session.store.name)
+                denied_cancel=await page.request.post(base_url+"/source-proxy-cancel",
+                    data={"asset":asset,"build":first["build"]})
+                assert denied_cancel.status==400 and (await denied_cancel.json())["error"]=="Session token required"
+                async with page.expect_response(lambda r:r.url.endswith("/source-proxy-cancel") and r.ok) as cancelled:
+                    await control.click()
+                token=(await (await cancelled.value).request.all_headers())["x-studio-token"]
+                await expect(status).to_have_text("Proxy cancelled · original active")
+                await expect(control).to_have_text("Prepare proxy")
+                await expect(viewer.locator("img")).to_have_attribute("alt","Source frame 0")
+                assert first_proc.poll() is not None and not first_dir.exists()
                 with patch.object(work.source_proxy_session,"_command",side_effect=delayed):
                     await control.click()
-                await expect(control).to_have_text("Preparing…")
+                await expect(control).to_have_text("Cancel proxy")
+                assert work.state()["source_proxy"]["build"]!=first["build"]
+                stale=await page.request.post(base_url+"/source-proxy-cancel",headers={"X-Studio-Token":token},
+                    data={"asset":asset,"build":first["build"]})
+                assert stale.status==400 and "No matching active" in (await stale.json())["error"]
+                assert work.state()["source_proxy"]["status"]=="running"
                 async with page.expect_response(lambda r:"/source-frame?" in r.url and "tick=1" in r.url):
                     await page.locator("#source_next").click()
                 await expect(viewer.locator("img")).to_have_attribute("alt","Source frame 1")
@@ -131,7 +156,8 @@ async def run(args):
             assert (home/"before.rgbv").read_bytes()==(home/"after.rgbv").read_bytes()
         finally:
             p.close()
-    print(json.dumps({"goya_source_monitor_pass":True,"native_first_and_after_toggle":True,
+    print(json.dumps({"goya_source_monitor_pass":True,"cancel_reaped_worker":True,
+                      "stale_cancel_rejected":True,"unauthenticated_cancel_rejected":True,"native_first_and_after_toggle":True,
                       "stale_proxy_falls_back_to_labelled_original":True,"exact_export_unchanged":True,
                       "emulated_cpu_rate":args.cpu_throttle,"proxy_seek_smoke_ms":smoke,
                       "scope":"Actual Goya-compiled Chromium interaction. CPU throttle is emulation, not low-end hardware."},indent=2))

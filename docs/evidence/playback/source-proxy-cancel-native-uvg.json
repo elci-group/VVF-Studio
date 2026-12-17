@@ -1,0 +1,12 @@
+{
+  "fixture": "UVG-VCM Highway View CC BY 4.0, normalized RGB8 frames [0,8)",
+  "vvf_sha256": "b0b174a1fe62fb2664beb5232bcca7a2440c3f9155d7f7c095ebd8d1fda6ca28",
+  "actual_linux_native_child_observed": true,
+  "native_child_after_cancel": "gone",
+  "owned_worker_reaped": true,
+  "partial_cache_directory_removed": true,
+  "cancel_to_waiter_cleanup_ms": 2.502532000107749,
+  "canonical_source_tick0_matches_rgb_oracle_preview": true,
+  "project_state_and_input_identity_unchanged": true,
+  "scope": "One cancellation on this host. Not native playback, proxy preparation throughput, or physical low-end hardware."
+}

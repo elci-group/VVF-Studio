@@ -37,6 +37,7 @@
     @button source_mark_out { position: (423, 396, 0); extent: (114, 36, 0); fill: #233143; text: "Mark Out"; text-size: 14 }
     @button source_clear_marks { position: (545, 396, 0); extent: (136, 36, 0); fill: #233143; text: "Clear marks"; text-size: 14 }
     @cell source_range { position: (301, 440, 0); extent: (380, 26, 0); fill: #BAC9D9; text: "No source range"; text-size: 14 }
+    @cell source_proxy_status { position: (301, 490, 0); extent: (380, 20, 0); fill: #BAC9D9; text: ""; text-size: 12 }
     @cell source_out_hint { position: (301, 467, 0); extent: (380, 18, 0); fill: #9FAEC1; text: "Mark Out includes the displayed frame."; text-size: 12 }
     @cell monitor_rule { position: (688, 82, 0); extent: (1, 402, 0); fill: #2B3544 }
     @cell monitor_title { position: (695, 82, 0); extent: (126, 29, 0); fill: #EFF4FA; text: "Program"; text-size: 17 }

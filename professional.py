@@ -329,6 +329,10 @@ class Workspace:
             p.asset(body["asset"])
         return self.source_proxy_session.start(body["asset"])
 
+    def cancel_source_proxy(self, body):
+        require(set(body)=={"asset","build"}, "Invalid source proxy cancellation request")
+        return self.source_proxy_session.cancel(body["asset"],body["build"])
+
     def source_proxy_frame(self, asset, tick):
         with self.project() as p:
             video,rgb=self.source_proxy_session.frame(p,asset,tick)
@@ -682,6 +686,8 @@ def make_server(work, collection, port, *, recovery_only=False):
                     self.reply(200,work.prepare_gbr(self.read_json()))
                 elif self.path=="/source-proxy":
                     self.reply(202,work.start_source_proxy(self.read_json()))
+                elif self.path=="/source-proxy-cancel":
+                    self.reply(202,work.cancel_source_proxy(self.read_json()))
                 elif self.path=="/proxy":
                     q=self.read_json()
                     require(set(q)=={"revision"},"Invalid proxy request")

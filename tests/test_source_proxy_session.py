@@ -144,5 +144,72 @@ class SourceProxySessionTests(unittest.TestCase):
             if fields: self.assertTrue(fields["State"].strip().startswith(("Z","X")),fields["State"])
 
 
+    def test_build_token_cancels_only_current_group_and_cleans_partial_files(self):
+        if os.name!="posix":
+            # Other hosts do not advertise cancellation; no skipped qualification.
+            with self.assertRaisesRegex(StudioError,"POSIX"):
+                self.work.cancel_source_proxy({"asset":self.asset,"build":"0"*32})
+            return
+        w=self.work
+        session=w.source_proxy_session
+        with w.project() as p:
+            state=p.state()
+            before=p.render_rgbv(self.root/"before-cancel.rgbv")
+        original=w.source_frame(self.asset,2)
+        def blocked(_asset,target):
+            code=("import pathlib,subprocess,sys,time; "
+                  "child=subprocess.Popen([sys.executable,'-c','import time; time.sleep(120)']); "
+                  "pathlib.Path(sys.argv[1]).write_text(str(child.pid)); time.sleep(120)")
+            return [sys.executable,"-c",code,str(target.parent/"partial")]
+        def start():
+            with patch.object(session,"_command",side_effect=blocked):
+                status=w.start_source_proxy({"asset":self.asset})
+            store=Path(session.store.name)
+            deadline=time.monotonic()+3
+            marker=store/"partial"
+            while time.monotonic()<deadline:
+                try: child=marker.read_text()
+                except FileNotFoundError: child=""
+                if child.isdigit():
+                    return status,session.proc,session.waiter,store,int(child)
+                time.sleep(.025)
+            self.fail("source-proxy descendant did not report its PID")
+        def cancel(status,process,waiter,store,child):
+            outcome=w.cancel_source_proxy({"asset":self.asset,"build":status["build"]})
+            self.assertEqual(outcome["status"],"cancelling")
+            waiter.join(timeout=3)
+            self.assertFalse(waiter.is_alive())
+            self.assertIsNotNone(process.poll())
+            self.assertFalse(store.exists())
+            self.assertEqual(session.snapshot()["status"],"cancelled")
+            self.assertIsNone(session.cache)
+            statusfile=Path(f"/proc/{child}/status")
+            try:
+                fields=dict(line.split(":",1) for line in statusfile.read_text().splitlines() if ":" in line)
+            except FileNotFoundError:
+                fields={}
+            if fields: self.assertTrue(fields["State"].strip().startswith(("Z","X")),fields["State"])
+        started=start()
+        with self.assertRaisesRegex(StudioError,"No matching"):
+            w.cancel_source_proxy({"asset":"f"*64,"build":started[0]["build"]})
+        with self.assertRaisesRegex(StudioError,"No matching"):
+            w.cancel_source_proxy({"asset":self.asset,"build":"0"*32})
+        self.assertIsNone(started[1].poll())
+        self.assertEqual(w.source_frame(self.asset,2),original)
+        cancel(*started)
+        second=start()
+        self.assertNotEqual(second[0]["build"],started[0]["build"])
+        with self.assertRaisesRegex(StudioError,"No matching"):
+            w.cancel_source_proxy({"asset":self.asset,"build":started[0]["build"]})
+        self.assertIsNone(second[1].poll())
+        cancel(*second)
+        self.assertEqual(w.source_frame(self.asset,2),original)
+        with w.project() as p:
+            self.assertEqual(p.state(),state)
+            after=p.render_rgbv(self.root/"after-cancel.rgbv")
+        self.assertEqual(before["samples_sha256"],after["samples_sha256"])
+        self.assertEqual((self.root/"before-cancel.rgbv").read_bytes(),(self.root/"after-cancel.rgbv").read_bytes())
+
+
 if __name__=="__main__":
     unittest.main()

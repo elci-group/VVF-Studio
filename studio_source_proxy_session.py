@@ -2,6 +2,8 @@
 
 import json
 import os
+import re
+import secrets
 from pathlib import Path
 import shutil
 import signal
@@ -68,21 +70,20 @@ class SourceProxySession:
                 if self.status and self.status["asset"] == asset and self.status["status"] in {"ready","running"}:
                     return dict(self.status)
                 require(self.proc is None, "Source proxy worker busy; retry")
-                if self.store is None:
-                    self.store = tempfile.TemporaryDirectory(dir=self.root, prefix=".studio-source-preview-")
                 self._forget_reader()
-                old = self.cache
+                if self.store:
+                    self.store.cleanup()
                 self.cache = None
-                if old:
-                    old.unlink(missing_ok=True)
+                self.store = tempfile.TemporaryDirectory(dir=self.root, prefix=".studio-source-preview-")
                 target = Path(self.store.name) / f"{asset}.vsp"
                 target.unlink(missing_ok=True)
                 command = self._command(asset, target)
                 proc = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                         stderr=subprocess.DEVNULL, start_new_session=(os.name=="posix"))
                 self.proc = proc
-                self.status = {"asset":asset, "status":"running"}
-                self.waiter = threading.Thread(target=self._wait, args=(asset,target,proc), daemon=False)
+                build = secrets.token_hex(16)
+                self.status = {"asset":asset,"build":build,"status":"running","can_cancel":os.name=="posix"}
+                self.waiter = threading.Thread(target=self._wait, args=(asset,build,target,proc), daemon=False)
                 try:
                     self.waiter.start()
                 except BaseException:
@@ -96,7 +97,22 @@ class SourceProxySession:
         finally:
             self.read_slot.release()
 
-    def _wait(self, asset, target, proc):
+    def cancel(self, asset, build):
+        require(isinstance(asset,str) and HASH.fullmatch(asset)
+                and isinstance(build,str) and re.fullmatch(r"[a-f0-9]{32}",build), "Invalid proxy cancellation")
+        require(os.name=="posix", "Source proxy cancellation requires a POSIX worker")
+        with self.lock:
+            status=self.status or {}
+            require(not self.closed and self.proc is not None and status.get("status")=="running"
+                    and status.get("asset")==asset and status.get("build")==build,
+                    "No matching active source proxy build")
+            # SIGKILL is confined to the process group created for this user-initiated
+            # job; the waiter, not the HTTP thread, reaps and removes its staging.
+            self._signal(self.proc,signal.SIGKILL)
+            self.status={**status,"status":"cancelling"}
+            return dict(self.status)
+
+    def _wait(self, asset, build, target, proc):
         result = {"asset":asset,"status":"failed","error":"Source proxy preparation failed"}
         try:
             stdout, _ = proc.communicate(timeout=PROCESS_TIMEOUT)
@@ -112,14 +128,20 @@ class SourceProxySession:
         except (ValueError,TypeError,AttributeError,OSError):
             pass
         finally:
-            ready = result["status"]=="ready"
-            try:
-                if not ready:
-                    target.unlink(missing_ok=True)
-            finally:
-                with self.lock:
+            result["build"]=build
+            with self.lock:
+                cancelled=(self.status or {}).get("status")=="cancelling"
+                ready=result["status"]=="ready" and not cancelled
+                try:
+                    if not ready and not self.closed and self.store:
+                        self.store.cleanup()
+                        self.store=None
+                except OSError:
+                    result={"asset":asset,"build":build,"status":"failed","error":"Source proxy cleanup failed"}
+                    cancelled=False
+                finally:
                     if not self.closed:
-                        self.status=result
+                        self.status={"asset":asset,"build":build,"status":"cancelled"} if cancelled else result
                         self.cache=target if ready else None
                     self.proc=None
 

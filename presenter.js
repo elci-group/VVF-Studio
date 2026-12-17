@@ -16,7 +16,7 @@ const tell=(s)=>{notice=s;nodeText("notice",s);$('alert').textContent=s;};
 const label=(id)=>state.assets.find(a=>a.id===id)?.label||"Offline source";
 const idempotency=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
 const sourceStates=new Map();
-let sourcePaint=0,lastSourceKey="",sourceURL=null,sourceProxyAsset=null,sourceProxyPoll=0;
+let sourcePaint=0,lastSourceKey="",sourceURL=null,sourceProxyAsset=null,sourceProxyPoll=0,sourceProxyRequest=false;
 const sourceProxyFor=a=>a&&state.source_proxy?.asset===a.id?state.source_proxy:null;
 const sourceProxySelected=a=>sourceProxyAsset===a?.id&&sourceProxyFor(a)?.status==="ready";
 let movie=null, movieRevision=null, previewPoll=0;
@@ -525,18 +525,19 @@ async function renderSource(a,ss){
 }
 async function watchSourceProxy(asset,watch){
  for(let attempt=0;attempt<360;attempt++){
-   if(view!=="edit"||watch!==sourceProxyPoll||asset!==assetId)return;
+   if(view!=="edit"||watch!==sourceProxyPoll)return;
    await new Promise(resolve=>setTimeout(resolve,500));
    try{
      const fresh=await fetchJSON("/state");
-     if(view!=="edit"||watch!==sourceProxyPoll||asset!==assetId)return;
+     if(view!=="edit"||watch!==sourceProxyPoll)return;
      const proxy=fresh.source_proxy;
-     if(proxy?.asset===asset&&proxy.status==="running")continue;
+     if(proxy?.asset===asset&&["running","cancelling"].includes(proxy.status))continue;
      await refresh();
-     if(view!=="edit"||watch!==sourceProxyPoll||asset!==assetId)return;
-     tell(proxy?.status==="ready"?"Source proxy ready. Original still active.":proxy?.error||"Source proxy unavailable.");
+     if(view!=="edit"||watch!==sourceProxyPoll)return;
+     if(asset===assetId)tell(proxy?.status==="ready"?"Source proxy ready. Original still active.":
+       proxy?.status==="cancelled"?"Source proxy cancelled. Original still active.":proxy?.error||"Source proxy unavailable.");
      draw();return;
-   }catch(e){if(watch===sourceProxyPoll)tell(e.message);return;}
+   }catch(e){if(watch===sourceProxyPoll&&asset===assetId)tell(e.message);return;}
  }
 }
 async function toggleSourceProxy(){
@@ -549,11 +550,17 @@ async function toggleSourceProxy(){
  }else if(info?.status==="ready"){
    sourceProxyAsset=a.id;
    tell("Source proxy active for viewing only.");
+ }else if(info?.status==="running"&&info.can_cancel){
+   const next=await post("/source-proxy-cancel",{asset:a.id,build:info.build});
+   if(view!=="edit")return;
+   state.source_proxy=next;
+   if(a.id===assetId)tell("Cancelling source proxy. Original remains active.");
+   void watchSourceProxy(a.id,++sourceProxyPoll);
  }else{
    const next=await post("/source-proxy",{asset:a.id});
-   if(view!=="edit"||a.id!==assetId)return;
+   if(view!=="edit")return;
    state.source_proxy=next;
-   tell("Source proxy queued. Original remains active.");
+   if(a.id===assetId)tell("Source proxy queued. Original remains active.");
    if(next.status==="running")void watchSourceProxy(a.id,++sourceProxyPoll);
  }
  draw();
@@ -684,7 +691,13 @@ function draw(){
    patch_layer:"Overwrite V"+(track+1),patch_scope:patch.detail,
    playhead:clock(tick),duration:state.frames+" frames",
    source_proxy_toggle:sourceProxySelected(a)?"Use original":sourceProxy?.status==="ready"?"Use proxy":
-      sourceProxy?.status==="running"?"Preparing…":sourceProxy?.status==="failed"?"Retry proxy":"Prepare proxy",
+      sourceProxy?.status==="running"?(sourceProxy.can_cancel?"Cancel proxy":"Preparing…"):
+      sourceProxy?.status==="cancelling"?"Cancelling…":sourceProxy?.status==="failed"?"Retry proxy":"Prepare proxy",
+   source_proxy_status:sourceProxy?.status==="running"?"Preparing proxy · original active":
+      sourceProxy?.status==="cancelling"?"Cancelling proxy · original active":
+      sourceProxy?.status==="cancelled"?"Proxy cancelled · original active":
+      sourceProxy?.status==="ready"?(sourceProxySelected(a)?"Proxy active · preview only":"Proxy ready · original active"):
+      sourceProxy?.status==="failed"?"Proxy unavailable · original active":"",
    source_playhead:ss?"F "+String(ss.tick).padStart(5,"0"):"No source",source_range:range,
    roll_detail:roll?"V1 cut "+roll.at+" · Earlier "+roll.back+" / Later "+roll.forward+" frames":
      "Select the start of a V1 clip after the first.",
@@ -706,6 +719,7 @@ function draw(){
    markerControl.disabled=pending||!state.timeline_markers;
    markerControl.textContent=state.timeline_markers?"Markers ("+(state.graph.markers?.length||0)+")":"Markers";
  }
+ $("source_proxy_status")?.setAttribute("role","status");
  const receipt=$("export_receipt");
  if(receipt&&!$("download_export")){
    const completed=state.jobs.filter(x=>x.status==="verified").slice(-3).reverse();
@@ -731,7 +745,8 @@ function draw(){
  const controls={asset_previous:state.assets.length>1,asset_next:state.assets.length>1,append:!!a,
    clip_previous:state.graph.clips.length>1,clip_next:state.graph.clips.length>1,previous:tick>0,next:state.frames>0&&tick<state.frames,
    source_previous:!!a&&ss.tick>0,source_next:!!a&&ss.tick<a.video.count-1,
-   source_seek:!!a,source_proxy_toggle:!!a&&state.source_proxy?.status!=="running",source_mark_in:!!a,source_mark_out:!!a,source_clear_marks:!!ss&&(ss.in!==null||ss.out!==null),
+   source_seek:!!a,source_proxy_toggle:!!a&&!sourceProxyRequest&&state.source_proxy?.status!=="cancelling"&&
+      (state.source_proxy?.status!=="running"||sourceProxy?.can_cancel===true),source_mark_in:!!a,source_mark_out:!!a,source_clear_marks:!!ss&&(ss.in!==null||ss.out!==null),
    insert_range:canEdit,overwrite_range:canEdit,roll_back:(roll?.back||0)>0,roll_forward:(roll?.forward||0)>0,
    slip_edit:!!slip&&(slip.minimum<0||slip.maximum>0),
    slide_edit:!!slide&&(slide.minimum<0||slide.maximum>0),
@@ -811,8 +826,8 @@ async function act(id, payload){
    if(view==="edit")void refresh().then(()=>{
      if(view!=="edit")return;
      draw();if(state.proxy?.status==="running")void watchPreview(state.revision,++previewPoll);
-     if(state.source_proxy?.status==="running"&&state.source_proxy.asset===assetId)
-       void watchSourceProxy(assetId,++sourceProxyPoll);
+     if(["running","cancelling"].includes(state.source_proxy?.status))
+       void watchSourceProxy(state.source_proxy.asset,++sourceProxyPoll);
    }).catch(e=>tell(e.message));
    return;
  }
@@ -836,7 +851,10 @@ async function act(id, payload){
  }
  if(pending||$(id)?.disabled)return;
  if(id==="source_proxy_toggle"){
-   try{await toggleSourceProxy();}catch(e){tell(e.message);}
+   if(sourceProxyRequest)return;
+   sourceProxyRequest=true;draw();
+   try{await toggleSourceProxy();}catch(e){await refresh().catch(()=>{});tell(e.message);}
+   finally{sourceProxyRequest=false;draw();}
    return;
  }
  const rollControl=(id==="roll_back"||id==="roll_forward")&&document.activeElement===$(id);
