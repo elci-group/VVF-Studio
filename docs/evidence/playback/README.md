@@ -42,3 +42,6 @@ done
 - [Sampled live process-tree memory](../../headless-memory-sampling.md)
   measures the benchmark and native children together. It neither sums
   separate high-water marks nor proves a memory ceiling between samples.
+- [Classic native stage attribution](uvg-highway-classic-stages.md)
+  separates file reads, scene parsing and samples decode on the same
+  immutable 4K stream. Even a single-frame seek re-parses 121 scenes.

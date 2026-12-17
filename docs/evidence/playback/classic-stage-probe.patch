@@ -1,0 +1,125 @@
+--- a/crates/vvf-container/src/tiled.rs
++++ b/crates/vvf-container/src/tiled.rs
+@@ -326,6 +326,7 @@
+     brick: usize,
+     limits: &Limits,
+ ) -> Result<Vec<u8>, Error> {
++    let _timer = stage_probe::Timer::new(stage_probe::READ);
+     let length = *index
+         .lengths
+         .get(brick)
+@@ -378,6 +379,7 @@
+     brick: usize,
+     limits: &Limits,
+ ) -> Result<Scene, Error> {
++    let _timer = stage_probe::Timer::new(stage_probe::PARSE);
+     if is_tiled(bytes) {
+         return Err(Error::Invalid("nested tiled brick"));
+     }
+@@ -574,6 +576,47 @@
+     .map(|_| ())
+ }
+ 
++/// Research-only counters for the existing classic decode path.
++pub mod stage_probe {
++    use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
++    use std::sync::OnceLock;
++    use std::time::Instant;
++
++    pub const READ: usize = 0;
++    pub const PARSE: usize = 1;
++    pub const SAMPLE_SETUP: usize = 2;
++    pub const SAMPLE_INTEGRITY: usize = 3;
++    pub const SAMPLE_CODE: usize = 4;
++    pub const SAMPLE_EMIT: usize = 5;
++    const NAMES: [&str; 6] = ["read", "scene_parse", "sample_setup",
++        "sample_integrity", "sample_code", "sample_emit"];
++    static NS: [AtomicU64; 6] = [const { AtomicU64::new(0) }; 6];
++    static COUNT: [AtomicU64; 6] = [const { AtomicU64::new(0) }; 6];
++
++    pub struct Timer(usize, Option<Instant>);
++    impl Timer {
++        pub fn new(stage: usize) -> Self {
++            static ENABLED: OnceLock<bool> = OnceLock::new();
++            Self(stage, ENABLED.get_or_init(|| {
++                std::env::var_os("VVF_CLASSIC_STAGE_PROBE").is_some_and(|v| v == "1")
++            }).then(Instant::now))
++        }
++    }
++    impl Drop for Timer {
++        fn drop(&mut self) {
++            if let Some(start) = self.1 {
++                NS[self.0].fetch_add(start.elapsed().as_nanos() as u64, Relaxed);
++                COUNT[self.0].fetch_add(1, Relaxed);
++            }
++        }
++    }
++    pub fn report() {
++        for (i, name) in NAMES.iter().enumerate() {
++            eprintln!("classic_stage {name} {} {}", COUNT[i].load(Relaxed), NS[i].load(Relaxed));
++        }
++    }
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+--- a/crates/vvf-container/src/coded/decode_n.rs
++++ b/crates/vvf-container/src/coded/decode_n.rs
+@@ -75,6 +75,8 @@
+     control: &DecodeN,
+     mut emit: impl FnMut(u32, &[Rgb]) -> Result<(), Error>,
+ ) -> Result<SeekStats, Error> {
++    use crate::tiled::stage_probe as probe;
++    let setup = probe::Timer::new(probe::SAMPLE_SETUP);
+     let (header, mode, payload) = framing(bytes, limits)?;
+     if mode == MODE_PROGRAMME {
+         return Err(Error::Unsupported("decode N needs samples"));
+@@ -115,20 +117,26 @@
+     } else if mode >= MODE_LEAN8 {
+         samples.without_bias();
+     }
++    drop(setup);
+     for segment in &segments[first..] {
+         if segment.first >= end {
+             break;
+         }
++        let integrity = probe::Timer::new(probe::SAMPLE_INTEGRITY);
+         segment.check()?;
+         samples.restart();
+         let mut decoder = RangeDecoder::new(segment.bytes)?;
++        drop(integrity);
+         let mut next = segment.first;
+         for tick in segment.first.max(start)..segment.end.min(end) {
+             let keep = retained_frames(segment.end - segment.first, control.get())?;
+             let stop = segment.first + keep;
+             let target = (tick + 1).min(stop);
+             while next < target {
+-                samples.code(&mut decoder, None)?;
++                {
++                    let _timer = probe::Timer::new(probe::SAMPLE_CODE);
++                    samples.code(&mut decoder, None)?;
++                }
+                 next += 1;
+                 stats.decoded_frames += 1;
+                 control.0.decoded.fetch_add(1, Ordering::Relaxed);
+@@ -136,6 +144,7 @@
+             if next <= tick {
+                 control.0.held.fetch_add(1, Ordering::Relaxed);
+             }
++            let _timer = probe::Timer::new(probe::SAMPLE_EMIT);
+             emit(tick, &samples.previous)?;
+         }
+         if next == segment.end {
+--- a/apps/vvf-cli/src/tiled.rs
++++ b/apps/vvf-cli/src/tiled.rs
+@@ -1749,6 +1749,9 @@
+     if let Some(pending) = pending.as_mut() {
+         pending.complete = true;
+     }
++    if std::env::var_os("VVF_CLASSIC_STAGE_PROBE").is_some_and(|v| v == "1") {
++        vvf_container::tiled::stage_probe::report();
++    }
+     Ok(())
+ }
+ 
