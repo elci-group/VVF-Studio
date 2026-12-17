@@ -418,6 +418,22 @@ class Project:
                     # Shifting the whole half-open source interval preserves
                     # the clip's timeline slot and duration on every track.
                     clips[clip_index] = dict(clip, **{"in": source_in, "out": source_out})
+                elif op == "slide":
+                    require(set(command) == {"op", "clip", "delta"}, "unexpected slide fields")
+                    clip_index = index(command["clip"], "V1 clip")
+                    delta = command["delta"]
+                    require(type(delta) is int and delta != 0 and -MAX_U32 <= delta <= MAX_U32,
+                            "slide requires a nonzero signed frame delta")
+                    require(1 <= clip_index < len(clips)-1, "slide needs V1 neighbors on both sides")
+                    left, center, right = clips[clip_index-1:clip_index+2]
+                    left_out, right_in = left["out"] + delta, right["in"] + delta
+                    require(left["in"] < left_out <= self.asset(left["asset"]).count
+                            and 0 <= right_in < right["out"],
+                            "slide exceeds source handles or would empty a neighbor")
+                    # The center source stays fixed. Trimming its neighbors
+                    # equally moves both center cut points without rippling.
+                    clips[clip_index-1:clip_index+2] = [
+                        dict(left, out=left_out), center, dict(right, **{"in": right_in})]
                 elif op in {"split", "delete", "trim"}:
                     require(set(command) == ({"op","clip","at"} if op == "split" else
                                              {"op","clip","in","out"} if op == "trim" else {"op","clip"}),

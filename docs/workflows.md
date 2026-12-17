@@ -129,3 +129,17 @@ To do the same via the CLI, pass `{"op":"slip","clip":1,"delta":-2}` as the
 edit command JSON. The V1 clip index is zero-based. The browser test is
 `python slip_trim_browser_trial.py`, with the same `GOYA_STUDIO_BIN` and
 `CHROMIUM` settings as for the keyboard trial.
+
+### Slide a clip while preserving its source
+
+Select a V1 clip with one neighbor on each side and open **Slide V1 clip**.
+Set a signed frame shift. Studio shows the available movement and previews
+the clip's new inclusive timeline range. The selected clip keeps its exact
+source frames, duration and linked audio. One neighbor gets longer and the
+other shorter, so the overall timeline duration and upper tracks stay fixed.
+The Program playhead remains at the same timeline position. Undo or Redo
+treats the slide as one edit.
+
+The CLI command JSON is `{"op":"slide","clip":1,"delta":2}`. The V1 clip
+index is zero-based. Run `python slide_trim_browser_trial.py` with the same
+`GOYA_STUDIO_BIN` and `CHROMIUM` settings as for the keyboard trial.

@@ -84,6 +84,23 @@ identical footage. Older V1 projects remain supported without upgrading.
 See the [local delivery queue](docs/delivery-queue.md) for revision-pinned,
 recoverable MP4 and verified master jobs.
 
+### Relink a single missing asset component
+
+Supply the original file bytes, not a proxy or different encode. Studio
+matches source identity and frame/sample metadata before publishing anything:
+
+```sh
+python3 studio_relink.py ./my-edit ASSET_ID ~/backup/original.rgbv
+python3 studio_relink.py ./my-edit ASSET_ID ~/backup/original.rgbv --apply
+```
+
+For missing audio, use the original `.pcm` file and `--component audio`.
+For native VVF, supply the pinned codec with `--vvf /path/to/vvf` if it
+is not on PATH. The other component, if required for the stored hash,
+must already be present. Studio never replaces an existing component
+and does not change edits or revision. This command handles one missing
+file at a time; it is not a project-wide media search or guided relink UI.
+
 ## Goya and 4K playback qualification
 
 On a Linux Wayland desktop, launch the editing controls with the actual Goya scene executable:

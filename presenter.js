@@ -73,7 +73,7 @@ function build(){
       e.type="button";e.textContent=n.text;e.style.backgroundColor=n.fill||"#22384c";
       if(n.fill==="#54e2c0"||n.fill==="#54E2C0")e.style.color="#071b1d";
       if(n.id.startsWith("nav_")&&n.id.slice(4)===view)e.setAttribute("aria-current","page");
-      if(n.id==="keyboard_help"||n.id==="slip_edit")e.setAttribute("aria-haspopup","dialog");
+      if(n.id==="keyboard_help"||n.id==="slip_edit"||n.id==="slide_edit")e.setAttribute("aria-haspopup","dialog");
       e.addEventListener("click",()=>act(n.id));
     }else if(n.kind==="input"){
       e.style.backgroundColor=n.fill||"#101c28";
@@ -376,20 +376,36 @@ function slipInfo(clip){
  return {clip:clip.index,revision:state.revision,at:clip.at,start:clip.in,end:clip.out,
      minimum:-clip.in,maximum:frames-clip.out,label:label(clip.asset)};
 }
+function slideInfo(clip){
+ if(!clip||clip.group!=="base"||clip.index===0||clip.index===state.graph.clips.length-1)return null;
+ const left=state.graph.clips[clip.index-1],right=state.graph.clips[clip.index+1];
+ const frameCount=state.assets.find(a=>a.id===left.asset)?.video.count;
+ if(!frameCount)return null;
+ return {clip:clip.index,revision:state.revision,at:clip.at,start:clip.in,end:clip.out,
+     minimum:-Math.min(left.out-left.in-1,right.in),
+     maximum:Math.min(frameCount-left.out,right.out-right.in-1),label:label(clip.asset)};
+}
 function readSlipDelta(){
  const raw=$("slip_delta").value;
  return /^-?[0-9]{1,10}$/.test(raw)?Number(raw):0;
 }
 function drawSlip(){
  if(!slipDraft)return;
- const d=slipDraft, delta=readSlipDelta(), count=d.end-d.start;
+ const d=slipDraft, delta=readSlipDelta(), count=d.end-d.start, slide=d.kind==="slide";
  const allowed=delta!==0&&delta>=d.minimum&&delta<=d.maximum;
  $("slip_apply").disabled=!allowed;
+ nodeText("slip_apply",slide?"Apply slide":"Apply slip");
+ nodeText("slip_title",slide?"Slide V1 clip":"Slip V1 source frames");
+ nodeText("slip_description",slide?
+   "The clip moves but keeps its source frames and linked audio. Neighboring clips absorb the change without changing timeline duration.":
+   "The timeline position and duration stay fixed. Linked audio follows the new source frames.");
  nodeText("slip_context",d.label+" · V1 timeline frames "+d.at+"–"+(d.at+count-1)+" inclusive");
- nodeText("slip_bounds","Available shift: "+d.minimum+" to "+d.maximum+" frames. Negative uses earlier source footage.");
- nodeText("slip_result",allowed?
-   "Source "+d.start+"–"+(d.end-1)+" → "+(d.start+delta)+"–"+(d.end-1+delta)+" inclusive · "+count+" frames":
-   "Choose a nonzero frame shift within the available source footage.");
+ nodeText("slip_bounds","Available shift: "+d.minimum+" to "+d.maximum+" frames. "+
+   (slide?"Negative moves earlier on V1.":"Negative uses earlier source footage."));
+ const time=slide?
+   "V1 frames "+d.at+"–"+(d.at+count-1)+" → "+(d.at+delta)+"–"+(d.at+delta+count-1)+" inclusive":
+   "Source "+d.start+"–"+(d.end-1)+" → "+(d.start+delta)+"–"+(d.end-1+delta)+" inclusive · "+count+" frames";
+ nodeText("slip_result",allowed?time:"Choose a nonzero frame shift within the available bounds.");
 }
 function draw(){
  const a=state.assets.find(x=>x.id===assetId), c=selected(), t=c?c.in+tick-c.at:-1;
@@ -397,7 +413,7 @@ function draw(){
  const ss=sourceState(), job=state.jobs.at(-1);
  const marked=!!a&&ss.in!==null&&ss.out!==null&&ss.in<=ss.out;
  const range=ss ? "In "+(ss.in??"—")+" · Out "+(ss.out??"—")+(marked?" · "+(ss.out-ss.in+1)+" frames":"") : "No source range";
- const plan=editPlan(a,ss), canEdit=!!plan.source, roll=rollInfo(c), slip=slipInfo(c);
+ const plan=editPlan(a,ss), canEdit=!!plan.source, roll=rollInfo(c), slip=slipInfo(c), slide=slideInfo(c);
  const binding={
    project_name:state.project, revision:"REV "+String(state.revision).padStart(3,"0"),
    asset_audio_info:a?(a.audio?"Stereo PCM 48 kHz · follows V1":"Picture only · silence on V1"):"No source",
@@ -454,6 +470,7 @@ function draw(){
    source_seek:!!a,source_mark_in:!!a,source_mark_out:!!a,source_clear_marks:!!ss&&(ss.in!==null||ss.out!==null),
    insert_range:canEdit,overwrite_range:canEdit,roll_back:(roll?.back||0)>0,roll_forward:(roll?.forward||0)>0,
    slip_edit:!!slip&&(slip.minimum<0||slip.maximum>0),
+   slide_edit:!!slide&&(slide.minimum<0||slide.maximum>0),
    seek:state.frames>0,play_toggle:state.frames>0,split:inside&&!layer,trim_begin:inClip&&!layer,trim_end:inClip&&!layer,delete:!!c&&!layer,
    undo:state.undo,redo:state.redo,layer_next:ranges().some(c=>c.group==="layer"),place_layer:!!a,
    move_layer:!!layer,split_layer:inside&&layer,delete_layer:!!layer,
@@ -610,10 +627,11 @@ async function act(id, payload){
                 in:id==="trim_begin"?t:c.in,out:id==="trim_end"?t+1:c.out};break;
      case "delete":case "delete_layer":command={op:c.group==="layer"?"delete-layer":"delete",...boundary};break;
      case "move_layer":command={op:"move-layer",layer:c.index,track,at:tick};break;
-     case "slip_edit":{
-       const draft=slipInfo(c);
-       if(!draft||(!draft.minimum&&!draft.maximum))throw Error("No source footage remains to slip this V1 clip.");
-       slipDraft=draft;
+     case "slip_edit":case "slide_edit":{
+       const kind=id==="slide_edit"?"slide":"slip";
+       const draft=kind==="slide"?slideInfo(c):slipInfo(c);
+       if(!draft||(!draft.minimum&&!draft.maximum))throw Error("No source footage remains to "+kind+" this V1 clip.");
+       slipDraft={...draft,kind};
        $("slip_delta").value=draft.maximum>0?"1":"-1";
        $("slip_dialog").returnValue="";
        drawSlip();
@@ -622,8 +640,8 @@ async function act(id, payload){
        break;
      }
      case "slip_apply":
-       if(!payload||payload.revision!==state.revision)throw Error("The project changed. Select the clip and try the slip again.");
-       command={op:"slip",clip:payload.clip,delta:payload.delta};break;
+       if(!payload||payload.revision!==state.revision)throw Error("The project changed. Select the clip and try the edit again.");
+       command={op:payload.kind,clip:payload.clip,delta:payload.delta};break;
      case "roll_back":case "roll_forward":{
        const roll=rollInfo(c),delta=id==="roll_back"?-1:1;
        if(!roll||(delta===-1?roll.back:roll.forward)<1)throw Error("No source handle in that direction.");
@@ -653,7 +671,7 @@ async function act(id, payload){
      if(command.op==="roll"&&state.revision===committed.revision){
        const right=ranges().find(r=>r.group==="base"&&r.index===command.right);
        select(right);
-     }else if(command.op==="slip"&&state.revision===committed.revision){
+     }else if((command.op==="slip"||command.op==="slide")&&state.revision===committed.revision){
        // Retain the selected V1 clip and playhead, even under an upper layer.
        select(ranges().find(r=>r.group==="base"&&r.index===command.clip),false);
      }else selectAt(tick);
@@ -670,7 +688,7 @@ async function act(id, payload){
      if(restore&&!restore.disabled)restore.focus({preventScroll:true});
    }
    if(id==="slip_apply"&&document.activeElement===document.body){
-     const control=$("slip_edit");
+     const control=$(payload?.kind==="slide"?"slide_edit":"slip_edit");
      if(control&&!control.disabled)control.focus({preventScroll:true});
    }
    if(e?.disabled&&document.activeElement===document.body)$("nav_"+view)?.focus({preventScroll:true});
@@ -716,7 +734,7 @@ $("slip_dialog").addEventListener("close",()=>{
  slipDraft=null;
  if($("slip_dialog").returnValue==="apply"&&draft&&delta!==0&&delta>=draft.minimum&&delta<=draft.maximum)
    void act("slip_apply",{...draft,delta});
- else $("slip_edit")?.focus({preventScroll:true});
+ else $(draft?.kind==="slide"?"slide_edit":"slip_edit")?.focus({preventScroll:true});
 });
 document.addEventListener("keydown",event=>{
  if(event.defaultPrevented||event.isComposing||view!=="edit"||$("import_dialog").open||$("keyboard_dialog").open||$("slip_dialog").open)return;

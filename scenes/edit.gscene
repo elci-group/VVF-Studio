@@ -76,8 +76,9 @@
     @cell layer_scope { position: (1113, 533, 0); extent: (298, 35, 0); fill: #9FAEC1; text: "Upper layers replace picture only."; text-size: 13 }
     @cell timeline_pane { position: (12, 593, 0); extent: (1416, 254, 0); fill: #131922 }
     @cell timeline_title { position: (28, 601, 0); extent: (141, 36, 0); fill: #EFF4FA; text: "Timeline"; text-size: 17 }
-    @cell duration { position: (168, 601, 0); extent: (190, 36, 0); fill: #54E2C0; text: "0 frames"; text-size: 14 }
-    @button slip_edit { position: (366, 601, 0); extent: (136, 35, 0); fill: #233143; text: "Slip V1 clip"; text-size: 13 }
+    @cell duration { position: (168, 601, 0); extent: (123, 36, 0); fill: #54E2C0; text: "0 frames"; text-size: 14 }
+    @button slip_edit { position: (299, 601, 0); extent: (98, 35, 0); fill: #233143; text: "Slip V1 clip"; text-size: 13 }
+    @button slide_edit { position: (403, 601, 0); extent: (100, 35, 0); fill: #233143; text: "Slide V1 clip"; text-size: 13 }
     @button roll_back { position: (510, 601, 0); extent: (115, 35, 0); fill: #233143; text: "Roll earlier"; text-size: 13 }
     @button roll_forward { position: (633, 601, 0); extent: (115, 35, 0); fill: #233143; text: "Roll later"; text-size: 13 }
     @cell roll_detail { position: (758, 601, 0); extent: (263, 35, 0); fill: #BAC9D9; text: "Select the start of a V1 clip after the first."; text-size: 12 }

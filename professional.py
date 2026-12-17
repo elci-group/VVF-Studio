@@ -29,7 +29,7 @@ ID = r'[a-z][a-z0-9_]*'
 SCENE = re.compile(r'(@ontology|@cell|@button|@input)|("(?:[^"\\]|\\.)*")|(#\w+)|([{}])|([^\s{}"]+)')
 POS = r'\(([-\d.]+),\s*([-\d.]+),\s*[-\d.]+\s*\)'
 MUTATIONS = {"undo", "redo", "append", "place", "move-layer", "trim-layer",
-             "delete-layer", "split-layer", "split", "delete", "trim", "insert-range", "overwrite-range", "roll", "slip"}
+             "delete-layer", "split-layer", "split", "delete", "trim", "insert-range", "overwrite-range", "roll", "slip", "slide"}
 
 
 def parse_scene(src):

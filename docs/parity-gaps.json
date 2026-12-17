@@ -100,8 +100,8 @@
     "benchmark": "Both",
     "capability": "Copy-and-verify ingest, relink, proxies, consolidation and offline media",
     "acceptance": "Move the library between roots, reject false matches, relink by stable IDs and export from originals with caches deleted.",
-    "status": "open",
-    "evidence": null,
+    "status": "partial",
+    "evidence": "studio_relink.py",
     "owner": "Media management engineering"
   },
   {
@@ -134,7 +134,7 @@
     "capability": "Ripple, roll, slip, slide, trim, snapping and range edits",
     "acceptance": "Compare in/out points, gaps, transitions, linked tracks and undo/redo against golden edit decisions at sequence boundaries.",
     "status": "partial",
-    "evidence": "slip_trim_browser_trial.py",
+    "evidence": "slide_trim_browser_trial.py",
     "owner": "Editing engineering"
   },
   {
@@ -387,7 +387,7 @@
     "capability": "OTIO, EDL, XML and AAF import/export and conform",
     "acceptance": "Round-trip reference projects against available rival installs; explicitly report unsupported constructs and preserve an interchange loss report.",
     "status": "partial",
-    "evidence": "docs/interchange.md",
+    "evidence": "docs/interchange-conform.md",
     "owner": "Interchange engineering"
   },
   {
