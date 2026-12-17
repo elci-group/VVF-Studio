@@ -649,6 +649,43 @@ function slideInfo(clip){
      minimum:-Math.min(left.out-left.in-1,right.in),
      maximum:Math.min(frameCount-left.out,right.out-right.in-1),label:label(clip.asset)};
 }
+function buildTrimDialog(kind){
+ const {width,height,nodes}=collection.trim_dialogs;
+ const form=$("trim_form");
+ form.replaceChildren();
+ form.style.setProperty("--trim-width",width+"px");
+ form.style.height=height+"px";
+ const backdrop=nodes[kind].find(n=>n.id==="trim_panel");
+ form.style.backgroundColor=backdrop.fill;
+ for(const n of nodes[kind]){
+   if(n===backdrop)continue;
+   const tag=n.kind==="input"?"input":n.kind==="button"?"button":n.id==="slip_title"?"h1":"p";
+   const e=document.createElement(tag);
+   e.id=n.id;
+   Object.assign(e.style,{left:n.x/width*100+"%",top:n.y+"px",width:n.w/width*100+"%",
+      height:n.h+"px",fontSize:n.size+"px"});
+   if(n.kind==="button"){
+     e.type="submit";e.value=n.action;e.textContent=n.text;e.style.backgroundColor=n.fill;
+     if(n.id==="slip_apply")e.className="primary";
+   }else if(n.kind==="input"){
+     e.inputMode="numeric";e.autocomplete="off";e.placeholder=n.text;
+     e.setAttribute("aria-label",n.label);
+     e.setAttribute("aria-describedby","slip_bounds slip_direction slip_result");
+     e.addEventListener("input",drawSlip);
+     e.addEventListener("keydown",event=>{
+       if(event.key!=="Enter"||event.isComposing)return;
+       event.preventDefault();
+       if(!$("slip_apply").disabled)$("slip_apply").click();
+     });
+   }else{
+     e.textContent=n.text;e.style.color=n.fill;
+     if(n.id==="slip_result"){
+       e.dataset.emptyText=n.text;e.setAttribute("aria-live","polite");
+     }
+   }
+   form.append(e);
+ }
+}
 function readSlipDelta(){
  const raw=$("slip_delta").value;
  return /^-?[0-9]{1,10}$/.test(raw)?Number(raw):0;
@@ -658,18 +695,12 @@ function drawSlip(){
  const d=slipDraft, delta=readSlipDelta(), count=d.end-d.start, slide=d.kind==="slide";
  const allowed=delta!==0&&delta>=d.minimum&&delta<=d.maximum;
  $("slip_apply").disabled=!allowed;
- nodeText("slip_apply",slide?"Apply slide":"Apply slip");
- nodeText("slip_title",slide?"Slide V1 clip":"Slip V1 source frames");
- nodeText("slip_description",slide?
-   "The clip moves but keeps its source frames and linked audio. Neighboring clips absorb the change without changing timeline duration.":
-   "The timeline position and duration stay fixed. Linked audio follows the new source frames.");
  nodeText("slip_context",d.label+" · V1 timeline frames "+d.at+"–"+(d.at+count-1)+" inclusive");
- nodeText("slip_bounds","Available shift: "+d.minimum+" to "+d.maximum+" frames. "+
-   (slide?"Negative moves earlier on V1.":"Negative uses earlier source footage."));
+ nodeText("slip_bounds","Available shift: "+d.minimum+" to "+d.maximum+" frames.");
  const time=slide?
    "V1 frames "+d.at+"–"+(d.at+count-1)+" → "+(d.at+delta)+"–"+(d.at+delta+count-1)+" inclusive":
    "Source "+d.start+"–"+(d.end-1)+" → "+(d.start+delta)+"–"+(d.end-1+delta)+" inclusive · "+count+" frames";
- nodeText("slip_result",allowed?time:"Choose a nonzero frame shift within the available bounds.");
+ nodeText("slip_result",allowed?time:$("slip_result").dataset.emptyText);
 }
 function draw(){
  const a=state.assets.find(x=>x.id===assetId), c=selected(), t=c?c.in+tick-c.at:-1;
@@ -950,6 +981,7 @@ async function act(id, payload){
        const draft=kind==="slide"?slideInfo(c):slipInfo(c);
        if(!draft||(!draft.minimum&&!draft.maximum))throw Error("No source footage remains to "+kind+" this V1 clip.");
        slipDraft={...draft,kind};
+       buildTrimDialog(kind);
        $("slip_delta").value=draft.maximum>0?"1":"-1";
        $("slip_dialog").returnValue="";
        drawSlip();
@@ -1056,16 +1088,10 @@ $("import_dialog").addEventListener("close",async()=>{
  finally{pending=false;draw();}
 });
 $("keyboard_dialog").addEventListener("close",()=>{$("keyboard_help")?.focus({preventScroll:true});});
-$("slip_delta").addEventListener("input",drawSlip);
-$("slip_delta").addEventListener("keydown",event=>{
- if(event.key!=="Enter"||event.isComposing)return;
- event.preventDefault();
- if(!$("slip_apply").disabled)$("slip_apply").click();
-});
 $("slip_dialog").addEventListener("close",()=>{
  const draft=slipDraft, delta=readSlipDelta();
  slipDraft=null;
- if($("slip_dialog").returnValue==="apply"&&draft&&delta!==0&&delta>=draft.minimum&&delta<=draft.maximum)
+ if(draft&&$("slip_dialog").returnValue==="trim_apply_"+draft.kind&&delta!==0&&delta>=draft.minimum&&delta<=draft.maximum)
    void act("slip_apply",{...draft,delta});
  else $(draft?.kind==="slide"?"slide_edit":"slip_edit")?.focus({preventScroll:true});
 });

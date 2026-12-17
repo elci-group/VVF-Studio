@@ -77,7 +77,22 @@ def load_collection(root=ROOT, goya=None):
             if n["kind"] == "button":
                 require(n["action"] in allow, f"{key}: unknown capability for {n['id']}")
         names[key] = nodes
-    return {**config, "nodes": names}
+    modals = config["trim_dialogs"]
+    require(set(modals["scenes"]) == {"slip", "slide"}, "Studio requires both trim dialogs")
+    dialog_nodes = {}
+    shared = dict.fromkeys(("trim_panel", "slip_title", "slip_context", "slip_description",
+                            "slip_bounds", "slip_direction", "slip_result", "slip_shift_label"), "cell")
+    expected = {**shared, "slip_delta": "input", "slip_cancel": "button", "slip_apply": "button"}
+    for kind, path in modals["scenes"].items():
+        require(path == f"scenes/{kind}-dialog.gscene", "Unexpected trim dialog scene path")
+        nodes = compile_scene(goya, root / path, modals["width"], modals["height"])
+        require({n["id"]: n["kind"] for n in nodes} == expected and len(nodes) == len(expected),
+                f"{kind}: invalid compiled trim controls")
+        require({n["id"]: n["action"] for n in nodes if n["kind"] == "button"} ==
+                {"slip_cancel": "trim_cancel", "slip_apply": f"trim_apply_{kind}"},
+                f"{kind}: trim scene cannot select a different host action")
+        dialog_nodes[kind] = nodes
+    return {**config, "nodes": names, "trim_dialogs": {**modals, "nodes": dialog_nodes}}
 
 
 def filename(value):

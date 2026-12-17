@@ -71,3 +71,23 @@ python3 gscene_rewrite_browser_trial.py
 workflows, project state display, and Source/Program image/audio presentation.
 Neither a native Wayland parity run nor a performance improvement follows
 from these results.
+
+### Trim workflow contract
+Move Slip and Slide together: they share a revision-pinned frame-shift form,
+but describe different edits. Each scene owns layout, copy, accessible
+identity and Apply/Cancel bindings. The presenter provides native dialog
+focus management, fills computed range/result slots, and submits only a
+validated trim against the captured revision. These scenes must not gain
+access to any other host action. Verify exact source selection, unchanged
+upper layers and timeline duration, out-of-bounds refusal, undo/redo, and
+rejection after a concurrent edit. Wayland presentation is a separate gate.
+
+The trim scenes passed the existing Chromium Slip and Slide workflows,
+including signed offsets, keyboard submission, Escape/focus restoration,
+unchanged upper layers and history. The Slip trial also confirmed stale
+revision rejection; Slide verified the original middle source range,
+compensated neighbors and dialog fit at 390 px. Re-running the main workspace
+trial still exported six exactly matched frames. Test commands:
+`python3 slip_trim_browser_trial.py`, `python3 slide_trim_browser_trial.py`,
+and `python3 gscene_rewrite_browser_trial.py`. The dialog is still presented
+by the browser. This does not close ST-004.

@@ -98,6 +98,19 @@ async def run():
                 await page.keyboard.press("Control+Shift+z")
                 await expect(notice).to_contain_text("Committed redo")
                 assert (await (await page.request.get("/state")).json())["graph"] == after["graph"]
+                # The compiled trim layout must also fit a narrow viewport;
+                # workspace itself still uses the desktop canvas.
+                await page.set_viewport_size({"width": 390, "height": 760})
+                await clip.click()
+                await control.click()
+                await expect(delta).to_be_focused()
+                body = await dialog.bounding_box()
+                apply_rect = await apply.bounding_box()
+                assert body["x"] >= 0 and body["x"] + body["width"] <= 390
+                assert apply_rect["x"] + apply_rect["width"] <= body["x"] + body["width"]
+                await page.keyboard.press("Escape")
+                await expect(dialog).to_be_hidden()
+                await expect(control).to_be_focused()
                 assert not errors,errors
                 await browser.close()
         finally:

@@ -1,0 +1,18 @@
+// Studio trim dialog. Dynamic read-model values have named cells.
+@ontology studio_trim_slip {
+  @state { command: text = "" session; }
+  @cell trim_panel { extent: (480, 412, 0); fill: #142232
+    @cell slip_title { position: (20, 16, 0); extent: (440, 35, 0); text: "Slip V1 source frames"; text-size: 23; fill: #EFF4FA }
+    @cell slip_context { position: (20, 58, 0); extent: (440, 45, 0); text-size: 14; fill: #BAC9D9 }
+    @cell slip_description { position: (20, 110, 0); extent: (440, 67, 0); text: "The timeline position and duration stay fixed. Linked audio follows the new source frames."; text-size: 14; fill: #DCE7F2 }
+    @cell slip_shift_label { position: (20, 188, 0); extent: (142, 36, 0); text: "Shift by frames"; text-size: 14; fill: #DCE7F2 }
+    @input slip_delta { position: (165, 187, 0); extent: (196, 38, 0); text: "Shift by frames"; text-size: 15; @iden { label: "Shift by frames"; } }
+    @cell slip_bounds { position: (20, 235, 0); extent: (440, 28, 0); text-size: 13; fill: #BAC9D9 }
+    @cell slip_direction { position: (20, 267, 0); extent: (440, 29, 0); text: "Negative uses earlier source footage."; text-size: 13; fill: #BAC9D9 }
+    @cell slip_result { position: (20, 302, 0); extent: (440, 50, 0); text: "Choose a nonzero frame shift within the available bounds."; text-size: 14; fill: #E0EBF5 }
+    @button slip_cancel { position: (218, 359, 0); extent: (110, 38, 0); text: "Cancel"; text-size: 14; fill: #24384B }
+    @button slip_apply { position: (336, 359, 0); extent: (124, 38, 0); text: "Apply slip"; text-size: 14; fill: #54E2C0 }
+  }
+  @interaction cancel_trim { id: "studio.trim.slip.cancel"; trigger: button.slip_cancel.activate; class: D1; state { write command: text; } input { } set command = "trim_cancel"; }
+  @interaction apply_trim { id: "studio.trim.slip.apply"; trigger: button.slip_apply.activate; class: D1; state { write command: text; } input { } set command = "trim_apply_slip"; }
+}

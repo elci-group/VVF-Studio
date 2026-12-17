@@ -9,6 +9,14 @@
     "deliver": "scenes/deliver.gscene",
     "operations": "scenes/operations.gscene"
   },
+  "trim_dialogs": {
+    "width": 480,
+    "height": 412,
+    "scenes": {
+      "slip": "scenes/slip-dialog.gscene",
+      "slide": "scenes/slide-dialog.gscene"
+    }
+  },
   "required": {
     "library": [
       "asset_list",

@@ -29,15 +29,7 @@
   </dl>
   <div class="modal-actions"><button autofocus value="close">Close</button></div>
 </form></dialog>
-<dialog id="slip_dialog" aria-labelledby="slip_title"><form method="dialog">
-  <h1 id="slip_title">Slip V1 source frames</h1>
-  <p id="slip_context"></p>
-  <p id="slip_description">The timeline position and duration stay fixed. Linked audio follows the new source frames.</p>
-  <label>Shift by frames <input id="slip_delta" inputmode="numeric" autocomplete="off" aria-describedby="slip_bounds slip_result"></label>
-  <p id="slip_bounds"></p>
-  <p id="slip_result" aria-live="polite"></p>
-  <div class="modal-actions"><button value="cancel">Cancel</button><button id="slip_apply" value="apply" class="primary">Apply slip</button></div>
-</form></dialog>
+<dialog id="slip_dialog" aria-labelledby="slip_title" aria-describedby="slip_description"><form id="trim_form" method="dialog"></form></dialog>
 <dialog id="marker_dialog" aria-labelledby="marker_title" aria-describedby="marker_intro">
   <h1 id="marker_title">Timeline markers</h1>
   <p id="marker_intro">Markers stay on absolute Program frames when you edit. Adding or removing one can be undone.</p>
