@@ -1,0 +1,41 @@
+--- a/crates/goya-studio/src/main.rs
++++ b/crates/goya-studio/src/main.rs
+@@ -1,3 +1,4 @@
++mod studio_editorial;
+ use goya_lang::{SceneCell, Vec3};
+ use goya_sdk::{SceneProject, Viewport};
+ use std::collections::BTreeMap;
+@@ -13,7 +14,7 @@
+ 
+ fn usage() {
+     println!(
+-        "goya-studio {}\n\nUsage:\n  goya-studio new <file.gscene>\n  goya-studio check <file.gscene>\n  goya-studio inspect <file.gscene>\n  goya-studio edit <file.gscene> [editor]\n  goya-studio preview <file.gscene> [--live] [scene-binary]\n  goya-studio serve <file.gscene> [port]\n",
++        "goya-studio {}\n\nUsage:\n  goya-studio new <file.gscene>\n  goya-studio check <file.gscene>\n  goya-studio inspect <file.gscene>\n  goya-studio studio-editorial <file.gscene> <width> <height>\n  goya-studio edit <file.gscene> [editor]\n  goya-studio preview <file.gscene> [--live] [scene-binary]\n  goya-studio serve <file.gscene> [port]\n",
+         env!("CARGO_PKG_VERSION")
+     );
+ }
+@@ -990,6 +991,7 @@
+                 .ok_or_else(|| "check needs a path".to_string())?;
+             check(Path::new(path))?;
+         }
++        "studio-editorial" => studio_editorial::project(&args[1..])?,
+         "inspect" => {
+             let path = args
+                 .get(1)
+--- a/crates/goya-studio/Cargo.toml
++++ b/crates/goya-studio/Cargo.toml
+@@ -12,3 +12,4 @@
+ [dependencies]
+ goya-sdk = { path = "../goya-sdk" }
+ goya-lang = { path = "../goya-lang" }
++goya-executable = { path = "../goya-executable" }
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -2499,6 +2499,7 @@
+ name = "goya-studio"
+ version = "0.1.8"
+ dependencies = [
++ "goya-executable",
+  "goya-lang",
+  "goya-sdk",
+ ]

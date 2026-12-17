@@ -1,6 +1,6 @@
 # VVF Studio
 
-A Linux editing preview built around [VVF](https://github.com/elci-group/vvf). Import video, cut it at exact frame boundaries, layer a cutaway, and export a shareable MP4 or a verified VVF master. [Goya](https://github.com/elci-group/goya) compiles the GScene workspace; a local browser presents the interactive editor.
+A Linux editing preview built around [VVF](https://github.com/elci-group/vvf). Import video, cut it at exact frame boundaries, layer a cutaway, and export a shareable MP4 or a verified VVF master. [Goya](https://github.com/elci-group/goya) compiles the four GScene workspaces and their button-to-command bindings. The local browser presents the compiled layout and hosts the interactive media surfaces.
 
 ![Edit workspace with the program monitor above the picture timeline and its linked audio lane.](docs/media/edit.png)
 
@@ -15,7 +15,7 @@ sh tools/build-deps.sh
 sh run-local.sh ./my-edit --create
 ```
 
-Open the loopback address printed in the terminal. Omit `--create` to reopen a project. With existing compatible binaries, set `VVF_BIN` and `GOYA_STUDIO_BIN` before launching. The upstream versions are pinned in [runtime-lock.json](runtime-lock.json).
+Open the loopback address printed in the terminal. Omit `--create` to reopen a project. With existing compatible binaries, set `VVF_BIN` and `GOYA_STUDIO_BIN` before launching. The upstream versions are pinned in [runtime-lock.json](runtime-lock.json). The Studio build adds a Goya editorial projection command, so an older stock Goya Studio binary is not interchangeable. See the [GScene rewrite directive](docs/GSCENE-REWRITE.md) for the remaining migration.
 
 ## Make a first edit
 

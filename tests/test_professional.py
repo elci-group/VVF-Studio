@@ -7,7 +7,7 @@ import time
 import unittest
 import zlib
 
-from professional import Workspace, filename, load_collection, png_preview, parse_scene
+from professional import Workspace, filename, load_collection, png_preview, compile_scene
 from studio import Project, StudioError, Video, digest
 
 
@@ -17,11 +17,56 @@ class ProTests(unittest.TestCase):
         self.assertEqual(set(v["nodes"]),{"library","edit","deliver","operations"})
         self.assertTrue(all(len(nodes)>28 for nodes in v["nodes"].values()))
 
-    def test_nested_layout_and_reject_duplicate(self):
-        n=parse_scene('@ontology g { @cell root { extent: (10,10,0) @cell l { position: (2,2,0); extent: (4,4,0); text: "https://local" } } }')
-        self.assertEqual((n[1]["x"],n[1]["text"]),(2,"https://local"))
-        with self.assertRaises(AssertionError):
-            parse_scene('@ontology g { @cell x { extent: (1,1,0) } @cell x { extent: (1,1,0) } }')
+    def test_goya_owns_proportional_layout_and_button_intent(self):
+        scene = """@ontology fixture {
+          @state { command: text = "" session; }
+          @cell root { extent: (100,80,0);
+            @cell panel { position: (10,20,0); extent: (80,40,0);
+              @button different_id {
+                position_p: (0.25,0.25,0); extent_p: (0.5,0.5,0);
+                text: "https://local"; text-size-p: 0.5;
+                @iden { label: "Append from fixture"; }
+              }
+            }
+          }
+          @interaction audition {
+            id: "editorial.audition"; trigger: button.different_id.activate; class: D1;
+            state { write command: text; } input { } set command = "append";
+          }
+        }"""
+        goya = os.environ["GOYA_STUDIO_BIN"]
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "layout.gscene"
+            p.write_text(scene)
+            n = compile_scene(goya, p, 100, 80)[-1]
+            self.assertEqual([n[k] for k in ("id", "action", "x", "y", "w", "h", "size", "text", "label")],
+                ["different_id", "append", 30, 30, 40, 20, 10, "https://local", "Append from fixture"])
+            for invalid in (
+                scene.replace("button.different_id.activate", "button.missing.activate"),
+                scene.replace("extent_p: (0.5,0.5,0)", "extent_p: (1,0.5,0)"),
+                scene.replace("@cell panel", "@cell root"),
+                scene.replace('set command = "append"', "set command = 42"),
+                scene.replace('set command = "append"', 'set command = ""'),
+            ):
+                with self.subTest(invalid=invalid):
+                    p.write_text(invalid)
+                    with self.assertRaisesRegex(StudioError, "Goya refused"):
+                        compile_scene(goya, p, 100, 80)
+
+    def test_goya_binding_cannot_extend_studio_capabilities(self):
+        import shutil
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as d:
+            isolated = Path(d)
+            shutil.copy(root / "collection.ggm.json", isolated)
+            shutil.copytree(root / "scenes", isolated / "scenes")
+            scene = isolated / "scenes/library.gscene"
+            src = scene.read_text()
+            modified = src.replace('set command = "append"', 'set command = "unsupported_host_action"')
+            self.assertNotEqual(src, modified)
+            scene.write_text(modified)
+            with self.assertRaisesRegex(StudioError, "unknown capability"):
+                load_collection(root=isolated, goya=os.environ["GOYA_STUDIO_BIN"])
 
     def test_path_policy(self):
         for q in ('../../master.vvf','file:///v.vvf','/v.vvf','x.vvf\n','x..vvf','.bin','a/b.vvf'):

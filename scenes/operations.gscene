@@ -1,5 +1,6 @@
 // VVF Studio / Astra 01 / operations / desktop, 1440 x 900
 @ontology vvf_studio_operations {
+  @state { command: text = "" session; }
   @cell window { position: (0, 0, 0); extent: (1440, 900, 0); fill: #0B0F15
     @cell masthead { position: (0, 0, 0); extent: (1440, 60, 0); fill: #10161F }
     @cell mast_rule { position: (0, 59, 0); extent: (1440, 1, 0); fill: #2B3544 }
@@ -47,4 +48,13 @@
     @cell status_label { position: (22, 863, 0); extent: (80, 34, 0); fill: #54E2C0; text: "STATUS"; text-size: 12 }
     @cell notice { position: (106, 863, 0); extent: (1308, 34, 0); fill: #BAC9D9; text: "Waiting for a project"; text-size: 14 }
   }
+  @interaction dispatch_nav_library { id: "studio.operations.nav_library"; trigger: button.nav_library.activate; class: D1; state { write command: text; } input { } set command = "nav_library"; }
+  @interaction dispatch_nav_edit { id: "studio.operations.nav_edit"; trigger: button.nav_edit.activate; class: D1; state { write command: text; } input { } set command = "nav_edit"; }
+  @interaction dispatch_nav_deliver { id: "studio.operations.nav_deliver"; trigger: button.nav_deliver.activate; class: D1; state { write command: text; } input { } set command = "nav_deliver"; }
+  @interaction dispatch_nav_operations { id: "studio.operations.nav_operations"; trigger: button.nav_operations.activate; class: D1; state { write command: text; } input { } set command = "nav_operations"; }
+  @interaction dispatch_ops_refresh { id: "studio.operations.ops_refresh"; trigger: button.ops_refresh.activate; class: D1; state { write command: text; } input { } set command = "ops_refresh"; }
+  @interaction dispatch_undo { id: "studio.operations.undo"; trigger: button.undo.activate; class: D1; state { write command: text; } input { } set command = "undo"; }
+  @interaction dispatch_redo { id: "studio.operations.redo"; trigger: button.redo.activate; class: D1; state { write command: text; } input { } set command = "redo"; }
+  @interaction dispatch_ops_recovery { id: "studio.operations.ops_recovery"; trigger: button.ops_recovery.activate; class: D1; state { write command: text; } input { } set command = "ops_recovery"; }
+  @interaction dispatch_ops_gbr_prepare { id: "studio.operations.ops_gbr_prepare"; trigger: button.ops_gbr_prepare.activate; class: D1; state { write command: text; } input { } set command = "ops_gbr_prepare"; }
 }

@@ -1,0 +1,29 @@
+// Native Wayland control surface. The host only substitutes the four read-model slots.
+@ontology vvf_studio_native {
+  @cell window { extent: (400, 150, 0); fill: #10202b
+    @cell title { position: (8, 4, 0); extent: (384, 16, 0); text: "VVFS_SLOT_PROJECT"; text-size: 2.5; fill: #dcecf2 }
+    @cell asset_status { position: (8, 22, 0); extent: (384, 16, 0); text: "VVFS_SLOT_ASSET"; text-size: 2.5; fill: #dcecf2 }
+    @cell timeline_state { position: (8, 40, 0); extent: (384, 16, 0); text: "VVFS_SLOT_TIMELINE"; text-size: 2.5; fill: #dcecf2 }
+    @cell status { position: (8, 128, 0); extent: (384, 16, 0); text: "VVFS_SLOT_NOTICE"; text-size: 2.5; fill: #dcecf2 }
+    @button asset_previous { position: (7, 59, 0); extent: (74, 16, 0); text: "Asset -"; text-size: 2; fill: #224b55 }
+    @button asset_next { position: (85, 59, 0); extent: (74, 16, 0); text: "Asset +"; text-size: 2; fill: #224b55 }
+    @button append { position: (163, 59, 0); extent: (74, 16, 0); text: "Append"; text-size: 2; fill: #224b55 }
+    @button clip_previous { position: (241, 59, 0); extent: (74, 16, 0); text: "Clip -"; text-size: 2; fill: #224b55 }
+    @button clip_next { position: (319, 59, 0); extent: (74, 16, 0); text: "Clip +"; text-size: 2; fill: #224b55 }
+    @button previous { position: (7, 76, 0); extent: (74, 16, 0); text: "Frame -"; text-size: 2; fill: #224b55 }
+    @button next { position: (85, 76, 0); extent: (74, 16, 0); text: "Frame +"; text-size: 2; fill: #224b55 }
+    @button split { position: (163, 76, 0); extent: (74, 16, 0); text: "Split"; text-size: 2; fill: #224b55 }
+    @button trim_begin { position: (241, 76, 0); extent: (74, 16, 0); text: "Set in"; text-size: 2; fill: #224b55 }
+    @button trim_end { position: (319, 76, 0); extent: (74, 16, 0); text: "Set out"; text-size: 2; fill: #224b55 }
+    @button delete { position: (7, 93, 0); extent: (74, 16, 0); text: "Delete"; text-size: 2; fill: #224b55 }
+    @button undo { position: (85, 93, 0); extent: (74, 16, 0); text: "Undo"; text-size: 2; fill: #224b55 }
+    @button redo { position: (163, 93, 0); extent: (74, 16, 0); text: "Redo"; text-size: 2; fill: #224b55 }
+    @button render { position: (241, 93, 0); extent: (74, 16, 0); text: "Render"; text-size: 2; fill: #224b55 }
+    @button track_next { position: (319, 93, 0); extent: (74, 16, 0); text: "Track +"; text-size: 2; fill: #224b55 }
+    @button layer_next { position: (7, 110, 0); extent: (74, 16, 0); text: "Select layer"; text-size: 2; fill: #224b55 }
+    @button place_layer { position: (85, 110, 0); extent: (74, 16, 0); text: "Place layer"; text-size: 2; fill: #224b55 }
+    @button move_layer { position: (163, 110, 0); extent: (74, 16, 0); text: "Move layer"; text-size: 2; fill: #224b55 }
+    @button split_layer { position: (241, 110, 0); extent: (74, 16, 0); text: "Split layer"; text-size: 2; fill: #224b55 }
+    @button delete_layer { position: (319, 110, 0); extent: (74, 16, 0); text: "Delete layer"; text-size: 2; fill: #224b55 }
+  }
+}

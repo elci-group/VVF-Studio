@@ -1,5 +1,6 @@
 // VVF Studio / Astra 03 / deliver / desktop, 1440 x 900
 @ontology vvf_studio_deliver {
+  @state { command: text = "" session; }
   @cell window { position: (0, 0, 0); extent: (1440, 900, 0); fill: #0B0F15
     @cell masthead { position: (0, 0, 0); extent: (1440, 60, 0); fill: #10161F }
     @cell mast_rule { position: (0, 59, 0); extent: (1440, 1, 0); fill: #2B3544 }
@@ -32,7 +33,7 @@
     @cell range_label { position: (844, 248, 0); extent: (190, 30, 0); fill: #9FAEC1; text: "Full sequence"; text-size: 15 }
     @cell duration { position: (1039, 248, 0); extent: (348, 30, 0); fill: #EFF4FA; text: "0 frames"; text-size: 16 }
     @cell filename_title { position: (844, 290, 0); extent: (547, 22, 0); fill: #EFF4FA; text: "Local output name"; text-size: 14 }
-    @input export_path { position: (844, 319, 0); extent: (548, 42, 0); fill: #080E15; text: ""; text-size: 15 }
+    @input export_path { position: (844, 319, 0); extent: (548, 42, 0); fill: #080E15; text: ""; text-size: 15; @iden { label: "Output filename"; } }
     @cell destination_hint { position: (844, 367, 0); extent: (548, 23, 0); fill: #9FAEC1; text: "The export format determines the extension."; text-size: 13 }
     @cell delivery_div { position: (844, 401, 0); extent: (548, 1, 0); fill: #2B3544 }
     @cell share_title { position: (844, 413, 0); extent: (327, 25, 0); fill: #EFF4FA; text: "Share video"; text-size: 16 }
@@ -54,4 +55,11 @@
     @cell status_label { position: (22, 863, 0); extent: (80, 34, 0); fill: #54E2C0; text: "STATUS"; text-size: 12 }
     @cell notice { position: (106, 863, 0); extent: (1308, 34, 0); fill: #BAC9D9; text: "Waiting for a project"; text-size: 14 }
   }
+  @interaction dispatch_nav_library { id: "studio.deliver.nav_library"; trigger: button.nav_library.activate; class: D1; state { write command: text; } input { } set command = "nav_library"; }
+  @interaction dispatch_nav_edit { id: "studio.deliver.nav_edit"; trigger: button.nav_edit.activate; class: D1; state { write command: text; } input { } set command = "nav_edit"; }
+  @interaction dispatch_nav_deliver { id: "studio.deliver.nav_deliver"; trigger: button.nav_deliver.activate; class: D1; state { write command: text; } input { } set command = "nav_deliver"; }
+  @interaction dispatch_nav_operations { id: "studio.deliver.nav_operations"; trigger: button.nav_operations.activate; class: D1; state { write command: text; } input { } set command = "nav_operations"; }
+  @interaction dispatch_export_mp4 { id: "studio.deliver.export_mp4"; trigger: button.export_mp4.activate; class: D1; state { write command: text; } input { } set command = "export_mp4"; }
+  @interaction dispatch_export_master { id: "studio.deliver.export_master"; trigger: button.export_master.activate; class: D1; state { write command: text; } input { } set command = "export_master"; }
+  @interaction dispatch_render { id: "studio.deliver.render"; trigger: button.render.activate; class: D1; state { write command: text; } input { } set command = "render"; }
 }

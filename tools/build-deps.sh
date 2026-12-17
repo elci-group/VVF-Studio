@@ -87,6 +87,9 @@ while read -r directory url rev package binary before after; do
         verify_lock "$before" "$stage/Cargo.lock"
         patch --batch --forward --fuzz=0 -p1 -d "$stage" <"$root/tools/goya-rugid-lock.patch"
         verify_lock "$after" "$stage/Cargo.lock"
+        patch --batch --forward --fuzz=0 -p1 -d "$stage" <"$root/tools/goya-studio-editorial.patch"
+        verify_lock 9bbbe708cb374affd58c18a02eea1906c272aa1a49ddca3fae92839229ad59ef "$stage/Cargo.lock"
+        cp -- "$root/tools/goya-studio-editorial.rs" "$stage/crates/goya-studio/src/studio_editorial.rs"
         build_dir="$stage"
     fi
     (cd "$build_dir" && CARGO_TARGET_DIR="$deps/target-$directory" cargo build --locked --release -p "$package" --bin "$binary")

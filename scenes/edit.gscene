@@ -1,5 +1,6 @@
 // VVF Studio / Astra 03 / source-record edit / desktop, 1440 x 900
 @ontology vvf_studio_edit {
+  @state { command: text = "" session; }
   @cell window { position: (0, 0, 0); extent: (1440, 900, 0); fill: #0B0F15
     @cell masthead { position: (0, 0, 0); extent: (1440, 60, 0); fill: #10161F }
     @cell mast_rule { position: (0, 59, 0); extent: (1440, 1, 0); fill: #2B3544 }
@@ -31,7 +32,7 @@
     @cell source_monitor_surface { position: (301, 122, 0); extent: (380, 214, 0); fill: #05080D }
     @button source_previous { position: (301, 347, 0); extent: (91, 35, 0); fill: #233143; text: "Frame -"; text-size: 13 }
     @button source_next { position: (400, 347, 0); extent: (91, 35, 0); fill: #233143; text: "Frame +"; text-size: 13 }
-    @input source_seek_value { position: (499, 347, 0); extent: (109, 35, 0); fill: #080E15; text: "Frame"; text-size: 14 }
+    @input source_seek_value { position: (499, 347, 0); extent: (109, 35, 0); fill: #080E15; text: "Frame"; text-size: 14; @iden { label: "Seek to source frame"; } }
     @button source_seek { position: (616, 347, 0); extent: (65, 35, 0); fill: #233143; text: "Go"; text-size: 13 }
     @button source_mark_in { position: (301, 396, 0); extent: (114, 36, 0); fill: #233143; text: "Mark In"; text-size: 14 }
     @button source_mark_out { position: (423, 396, 0); extent: (114, 36, 0); fill: #233143; text: "Mark Out"; text-size: 14 }
@@ -47,7 +48,7 @@
     @button previous { position: (695, 347, 0); extent: (72, 35, 0); fill: #233143; text: "Frame -"; text-size: 13 }
     @button play_toggle { position: (773, 347, 0); extent: (71, 35, 0); fill: #54E2C0; text: "Play frames"; text-size: 11 }
     @button next { position: (850, 347, 0); extent: (72, 35, 0); fill: #233143; text: "Frame +"; text-size: 13 }
-    @input seek_value { position: (928, 347, 0); extent: (95, 35, 0); fill: #080E15; text: "Frame"; text-size: 14 }
+    @input seek_value { position: (928, 347, 0); extent: (95, 35, 0); fill: #080E15; text: "Frame"; text-size: 14; @iden { label: "Seek to program frame"; } }
     @button seek { position: (1029, 347, 0); extent: (46, 35, 0); fill: #233143; text: "Go"; text-size: 13 }
     @button preview_timeline { position: (695, 396, 0); extent: (170, 36, 0); fill: #193C3D; text: "Build playback proxy"; text-size: 13 }
     @cell preview_status { position: (876, 395, 0); extent: (199, 37, 0); fill: #BAC9D9; text: "No proxy for this revision"; text-size: 12 }
@@ -96,4 +97,47 @@
     @cell status_label { position: (22, 863, 0); extent: (80, 34, 0); fill: #54E2C0; text: "STATUS"; text-size: 12 }
     @cell notice { position: (106, 863, 0); extent: (1308, 34, 0); fill: #BAC9D9; text: "Waiting for a project"; text-size: 14 }
   }
+  @interaction dispatch_nav_library { id: "studio.edit.nav_library"; trigger: button.nav_library.activate; class: D1; state { write command: text; } input { } set command = "nav_library"; }
+  @interaction dispatch_nav_edit { id: "studio.edit.nav_edit"; trigger: button.nav_edit.activate; class: D1; state { write command: text; } input { } set command = "nav_edit"; }
+  @interaction dispatch_nav_deliver { id: "studio.edit.nav_deliver"; trigger: button.nav_deliver.activate; class: D1; state { write command: text; } input { } set command = "nav_deliver"; }
+  @interaction dispatch_nav_operations { id: "studio.edit.nav_operations"; trigger: button.nav_operations.activate; class: D1; state { write command: text; } input { } set command = "nav_operations"; }
+  @interaction dispatch_timeline_markers { id: "studio.edit.timeline_markers"; trigger: button.timeline_markers.activate; class: D1; state { write command: text; } input { } set command = "timeline_markers"; }
+  @interaction dispatch_asset_previous { id: "studio.edit.asset_previous"; trigger: button.asset_previous.activate; class: D1; state { write command: text; } input { } set command = "asset_previous"; }
+  @interaction dispatch_asset_next { id: "studio.edit.asset_next"; trigger: button.asset_next.activate; class: D1; state { write command: text; } input { } set command = "asset_next"; }
+  @interaction dispatch_append { id: "studio.edit.append"; trigger: button.append.activate; class: D1; state { write command: text; } input { } set command = "append"; }
+  @interaction dispatch_source_proxy_toggle { id: "studio.edit.source_proxy_toggle"; trigger: button.source_proxy_toggle.activate; class: D1; state { write command: text; } input { } set command = "source_proxy_toggle"; }
+  @interaction dispatch_source_previous { id: "studio.edit.source_previous"; trigger: button.source_previous.activate; class: D1; state { write command: text; } input { } set command = "source_previous"; }
+  @interaction dispatch_source_next { id: "studio.edit.source_next"; trigger: button.source_next.activate; class: D1; state { write command: text; } input { } set command = "source_next"; }
+  @interaction dispatch_source_seek { id: "studio.edit.source_seek"; trigger: button.source_seek.activate; class: D1; state { write command: text; } input { } set command = "source_seek"; }
+  @interaction dispatch_source_mark_in { id: "studio.edit.source_mark_in"; trigger: button.source_mark_in.activate; class: D1; state { write command: text; } input { } set command = "source_mark_in"; }
+  @interaction dispatch_source_mark_out { id: "studio.edit.source_mark_out"; trigger: button.source_mark_out.activate; class: D1; state { write command: text; } input { } set command = "source_mark_out"; }
+  @interaction dispatch_source_clear_marks { id: "studio.edit.source_clear_marks"; trigger: button.source_clear_marks.activate; class: D1; state { write command: text; } input { } set command = "source_clear_marks"; }
+  @interaction dispatch_previous { id: "studio.edit.previous"; trigger: button.previous.activate; class: D1; state { write command: text; } input { } set command = "previous"; }
+  @interaction dispatch_play_toggle { id: "studio.edit.play_toggle"; trigger: button.play_toggle.activate; class: D1; state { write command: text; } input { } set command = "play_toggle"; }
+  @interaction dispatch_next { id: "studio.edit.next"; trigger: button.next.activate; class: D1; state { write command: text; } input { } set command = "next"; }
+  @interaction dispatch_seek { id: "studio.edit.seek"; trigger: button.seek.activate; class: D1; state { write command: text; } input { } set command = "seek"; }
+  @interaction dispatch_preview_timeline { id: "studio.edit.preview_timeline"; trigger: button.preview_timeline.activate; class: D1; state { write command: text; } input { } set command = "preview_timeline"; }
+  @interaction dispatch_insert_range { id: "studio.edit.insert_range"; trigger: button.insert_range.activate; class: D1; state { write command: text; } input { } set command = "insert_range"; }
+  @interaction dispatch_overwrite_range { id: "studio.edit.overwrite_range"; trigger: button.overwrite_range.activate; class: D1; state { write command: text; } input { } set command = "overwrite_range"; }
+  @interaction dispatch_clip_previous { id: "studio.edit.clip_previous"; trigger: button.clip_previous.activate; class: D1; state { write command: text; } input { } set command = "clip_previous"; }
+  @interaction dispatch_clip_next { id: "studio.edit.clip_next"; trigger: button.clip_next.activate; class: D1; state { write command: text; } input { } set command = "clip_next"; }
+  @interaction dispatch_trim_begin { id: "studio.edit.trim_begin"; trigger: button.trim_begin.activate; class: D1; state { write command: text; } input { } set command = "trim_begin"; }
+  @interaction dispatch_trim_end { id: "studio.edit.trim_end"; trigger: button.trim_end.activate; class: D1; state { write command: text; } input { } set command = "trim_end"; }
+  @interaction dispatch_split { id: "studio.edit.split"; trigger: button.split.activate; class: D1; state { write command: text; } input { } set command = "split"; }
+  @interaction dispatch_delete { id: "studio.edit.delete"; trigger: button.delete.activate; class: D1; state { write command: text; } input { } set command = "delete"; }
+  @interaction dispatch_track_next { id: "studio.edit.track_next"; trigger: button.track_next.activate; class: D1; state { write command: text; } input { } set command = "track_next"; }
+  @interaction dispatch_layer_next { id: "studio.edit.layer_next"; trigger: button.layer_next.activate; class: D1; state { write command: text; } input { } set command = "layer_next"; }
+  @interaction dispatch_place_layer { id: "studio.edit.place_layer"; trigger: button.place_layer.activate; class: D1; state { write command: text; } input { } set command = "place_layer"; }
+  @interaction dispatch_move_layer { id: "studio.edit.move_layer"; trigger: button.move_layer.activate; class: D1; state { write command: text; } input { } set command = "move_layer"; }
+  @interaction dispatch_split_layer { id: "studio.edit.split_layer"; trigger: button.split_layer.activate; class: D1; state { write command: text; } input { } set command = "split_layer"; }
+  @interaction dispatch_delete_layer { id: "studio.edit.delete_layer"; trigger: button.delete_layer.activate; class: D1; state { write command: text; } input { } set command = "delete_layer"; }
+  @interaction dispatch_patch_layer { id: "studio.edit.patch_layer"; trigger: button.patch_layer.activate; class: D1; state { write command: text; } input { } set command = "patch_layer"; }
+  @interaction dispatch_snap_toggle { id: "studio.edit.snap_toggle"; trigger: button.snap_toggle.activate; class: D1; state { write command: text; } input { } set command = "snap_toggle"; }
+  @interaction dispatch_slip_edit { id: "studio.edit.slip_edit"; trigger: button.slip_edit.activate; class: D1; state { write command: text; } input { } set command = "slip_edit"; }
+  @interaction dispatch_slide_edit { id: "studio.edit.slide_edit"; trigger: button.slide_edit.activate; class: D1; state { write command: text; } input { } set command = "slide_edit"; }
+  @interaction dispatch_roll_back { id: "studio.edit.roll_back"; trigger: button.roll_back.activate; class: D1; state { write command: text; } input { } set command = "roll_back"; }
+  @interaction dispatch_roll_forward { id: "studio.edit.roll_forward"; trigger: button.roll_forward.activate; class: D1; state { write command: text; } input { } set command = "roll_forward"; }
+  @interaction dispatch_keyboard_help { id: "studio.edit.keyboard_help"; trigger: button.keyboard_help.activate; class: D1; state { write command: text; } input { } set command = "keyboard_help"; }
+  @interaction dispatch_undo { id: "studio.edit.undo"; trigger: button.undo.activate; class: D1; state { write command: text; } input { } set command = "undo"; }
+  @interaction dispatch_redo { id: "studio.edit.redo"; trigger: button.redo.activate; class: D1; state { write command: text; } input { } set command = "redo"; }
 }

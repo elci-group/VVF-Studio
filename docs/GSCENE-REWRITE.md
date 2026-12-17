@@ -1,0 +1,73 @@
+# Studio GScene rewrite
+
+Studio's editor should be authored in GScene, rather than drawing a Python or
+JavaScript interface and treating the scenes as samples. The existing GGM
+collection retains Library, Edit, Deliver and Operations. Project files,
+media and exports use the same existing native services.
+
+## Contract and sequencing
+
+1. **Compile the real editor.** Move presentation geometry, static copy,
+   control identities and button-to-command bindings into the checked-in
+   GScene collection. The pinned Goya SDK resolves layout and runs the
+   deterministic, input-free D1 bindings at startup, reducing them to a
+   Studio view model. The local browser is a presentation adapter, not an
+   alternate GScene parser. Invalid, clipped, ambiguous or unbound controls
+   fail startup rather than silently becoming inert. No scene can introduce
+   a filesystem, process, or network capability through a button.
+2. **Move the dynamic editor UI.** Port modal workflows, keyboard maps and
+   timeline/source/program surfaces to GScene contracts with typed
+   input/output adapters. Inventory each browser widget and qualify its
+   replacement with pointer, keyboard, and revision-change coverage before
+   retiring it. Keep unsupported render features explicit.
+3. **Qualify the native target.** Build and exercise native Goya presentation
+   of the same collection plus monitor and timeline bindings. Supplying a
+   scene file is not evidence that the native renderer presents it. Retire
+   the browser presentation only after equivalent project, edit, recovery
+   and delivery workflows pass in the replacement.
+
+The project journal remains the authority for edits and revisions. Native
+VVF remains the authority for decoding and encoding. Import, persistence,
+audio, and delivery are host capabilities. A compiled action selects a
+known Studio capability; it is never executed as shell, JS, arbitrary HTTP,
+or direct project storage access. Preserve the exact-output, file-size,
+bounded-range, recovery and pinned-build constraints in the parity directive.
+
+## Acceptance for the first migration
+
+- Build both pinned dependencies from the locked graph, without changing
+  Sash/Neptune or the VVF bitstream.
+- Load all four workspaces through the normal launcher. Test proportional
+  placement, accessible input labels authored in GScene, refusal for unknown
+  or missing actions, and a renamed/remapped button using the same host.
+- Import, trim, undo and export via real UI and compare reconstructed RGB
+  against a source-derived oracle. Run the full Deliver regression gate.
+- Keep gap status unchanged until a full acceptance requirement passes.
+
+## First migration evidence, 17 December 2026
+
+`run-local.sh` built the four production workspace descriptions using Goya's
+layout engine. Goya compiled and evaluated every button's D1 binding at
+startup; the browser dispatches only the resulting admitted command ID.
+The native Wayland control layout is also authored separately in
+[`native-controls.gscene`](../scenes/native-controls.gscene). Its current host
+does not yet present the four-workspace app or live pixel monitors.
+
+The [Chromium receipt](evidence/gscene/editorial-runtime-20261217.json) covers a real
+local launch, RGBV import, seek via the GScene-labelled input, trim,
+undo and redo, Operations history, and re-decoding a delivered VVF to six
+independently specified exact frames (3,480 RGBV bytes including the header).
+A second launch modified only a copy of Edit's GScene: the existing Undo button
+was relabelled and bound to Append. A real click appended the existing asset,
+incrementing the revision and doubling its clip list. No browser code changed
+in the copy. Neither run raised a page error. Run with Playwright and a local
+Chromium, setting `CHROMIUM`, `VVF_BIN` and `GOYA_STUDIO_BIN`:
+
+```sh
+python3 gscene_rewrite_browser_trial.py
+```
+
+**Still on the browser side:** timeline drawing and drag/snap, modal edit
+workflows, project state display, and Source/Program image/audio presentation.
+Neither a native Wayland parity run nor a performance improvement follows
+from these results.

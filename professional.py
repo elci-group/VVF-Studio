@@ -26,86 +26,58 @@ from studio_range import RangeError
 ROOT = Path(__file__).resolve().parent
 FILENAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,95}\.(vvf|mp4|zip)\Z")
 ID = r'[a-z][a-z0-9_]*'
-SCENE = re.compile(r'(@ontology|@cell|@button|@input)|("(?:[^"\\]|\\.)*")|(#\w+)|([{}])|([^\s{}"]+)')
-POS = r'\(([-\d.]+),\s*([-\d.]+),\s*[-\d.]+\s*\)'
 MUTATIONS = {"undo", "redo", "append", "place", "move-layer", "trim-layer",
              "delete-layer", "split-layer", "split", "delete", "trim", "insert-range", "overwrite-range", "roll", "slip", "slide", "overwrite-layer-range"}
 
 
-def parse_scene(src):
-    """Restricted GScene projection adapter. Compiler check remains mandatory."""
-    # Match strings before comments to preserve literal URL-like text.
-    src = re.sub(r'("(?:[^"\\]|\\.)*")|//[^\n]*', lambda m: m[1] or "", src)
-    tokens = [m.group() for m in SCENE.finditer(src)]
-    idx, nodes, seen = 0, [], set()
-
-    def take():
-        nonlocal idx
-        value = tokens[idx]
-        idx += 1
-        return value
-
-    def walk(px=0, py=0, depth=0):
-        kind, ident, start = take(), take(), take()
-        assert re.fullmatch(ID, ident) and start == "{"
-        assert ident not in seen and kind in {"@ontology","@cell","@button","@input"}
-        seen.add(ident)
-        props = []
-        while tokens[idx] not in {"@cell","@button","@input","}"}:
-            props.append(take())
-        raw = " ".join(props)
-
-        def get(prop, pattern, default=None):
-            m = re.search(r'(?:^|[ ;])'+prop+r'\s*:\s*('+pattern+')', raw)
-            return m[1] if m else default
-
-        def pair(prop):
-            v = get(prop, POS)
-            return [float(a) for a in re.findall(r"[-\d.]+", v)[:2]] if v else [0,0]
-
-        x, y = pair("position")
-        x, y = px+x, py+y
-        width, height = pair("extent")
-        color = r'#[A-Fa-f0-9]{6}'
-        own = dict(kind=kind[1:], id=ident, x=x, y=y, w=width, h=height, depth=depth,
-                   text=json.loads(get("text", r'"(?:[^"\\]|\\.)*"', '""')),
-                   size=float(get("text-size",r'[\d.]+','14')),
-                   fill=get("fill",color), ink=get("text-color",color), stroke=get("stroke",color),
-                   align=get("text-anchor",r'[a-z]+','start'))
-        if kind!="@ontology":
-            assert width>0 and height>0, f"{ident}: layout must have nonzero extent"
-            nodes.append(own)
-        while tokens[idx]!="}":
-            walk(x,y,depth+1)
-        take()
-
-    walk()
-    assert idx==len(tokens)
-    return nodes
+def compile_scene(goya, path, width, height):
+    """Goya owns parsing, layout, identities and deterministic action bindings."""
+    try:
+        compiled = subprocess.run(
+            [goya, "studio-editorial", str(path), str(width), str(height)],
+            capture_output=True, text=True, timeout=15, check=True,
+        )
+        data = json.loads(compiled.stdout)
+        require(data["schema"] == "goya.studio.editorial/1" and
+                isinstance(data["nodes"], list) and 0 < len(data["nodes"]) <= 512,
+                f"Incompatible Goya layout for {path.name}")
+        return data["nodes"]
+    except subprocess.CalledProcessError as error:
+        raise StudioError(f"Goya refused {path.name}: {error.stderr.strip()[:500]}. "
+                          "Use the Studio-pinned build from tools/build-deps.sh.") from error
+    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError) as error:
+        raise StudioError(f"Could not compile {path.name} with the Studio Goya build") from error
 
 
 def load_collection(root=ROOT, goya=None):
-    config=json.loads((root/"collection.ggm.json").read_text())
-    assert config["schema"]=="goya.studio.ggm/1"
-    names={}
-    for key,path in config["scenes"].items():
-        assert key in ("library","edit","deliver","operations")
-        file=root/path
-        if goya:
-            compiled=subprocess.run([goya,"check",str(file)],capture_output=True,text=True,timeout=15)
-            require(compiled.returncode==0, f"Goya rejected {path}: {compiled.stderr.strip()}")
-        nodes=parse_scene(file.read_text())
-        by_id={n["id"]:n for n in nodes}
-        for nav in config["scenes"]:
-            assert by_id[f"nav_{nav}"]["kind"]=="button", f"{key}: missing workspace navigation"
+    goya = goya or os.environ.get("GOYA_STUDIO_BIN")
+    require(goya, "Set GOYA_STUDIO_BIN or launch via run-local.sh")
+    config = json.loads((root / "collection.ggm.json").read_text(encoding="utf-8"))
+    pages = {"library", "edit", "deliver", "operations"}
+    require(config["schema"] == "goya.studio.ggm/1" and set(config["scenes"]) == pages
+            and config["start"] in pages, "Invalid Studio GGM collection")
+    width, height = config["width"], config["height"]
+    allow = set(config["actions"])
+    names = {}
+    for key, path in config["scenes"].items():
+        require(path == f"scenes/{key}.gscene", f"Unexpected workspace path for {key}")
+        nodes = compile_scene(goya, root / path, width, height)
+        by_id = {n["id"]: n for n in nodes}
+        require(len(by_id) == len(nodes), f"{key}: duplicate node names")
+        for nav in pages:
+            ident = f"nav_{nav}"
+            require(by_id.get(ident, {}).get("action") == ident, f"{key}: invalid workspace navigation")
         for slot in config["required"][key]:
-            assert slot in by_id, f"{key}: required slot {slot} missing"
+            require(slot in by_id, f"{key}: required slot {slot} missing")
         for n in nodes:
-            assert n["x"]>=0 and n["y"]>=0 and n["x"]+n["w"]<=config["width"]+.01 and n["y"]+n["h"]<=config["height"]+.01, n
-            if n["kind"]=="button":
-                assert n["id"] in config["actions"], f"{key}: unbound action {n['id']}"
-        names[key]=nodes
-    return {**config,"nodes":names}
+            require(re.fullmatch(ID, n["id"]) and n["x"] >= 0 and n["y"] >= 0
+                    and n["w"] > 0 and n["h"] > 0
+                    and n["x"]+n["w"] <= width+.01 and n["y"]+n["h"] <= height+.01,
+                    f"{key}: invalid layout node {n['id']}")
+            if n["kind"] == "button":
+                require(n["action"] in allow, f"{key}: unknown capability for {n['id']}")
+        names[key] = nodes
+    return {**config, "nodes": names}
 
 
 def filename(value):

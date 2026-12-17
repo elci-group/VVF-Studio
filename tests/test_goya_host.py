@@ -1,5 +1,6 @@
 """Native action boundary and actual Goya scene compiler qualification."""
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -66,8 +67,7 @@ class NativeHost(unittest.TestCase):
                 compiler = os.environ["GOYA_STUDIO_BIN"]
                 subprocess.run([compiler, "check", str(path)], check=True, capture_output=True)
                 receipt = subprocess.check_output([compiler, "inspect", str(path)], text=True)
-                for name, _ in ACTIONS:
-                    self.assertIn(f"button {name} ", receipt)
+                self.assertEqual(set(re.findall(r"^button (\w+) ", receipt, re.M)), ACTIONS)
             finally:
                 project.close()
 

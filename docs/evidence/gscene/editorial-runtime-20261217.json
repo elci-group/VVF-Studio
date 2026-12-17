@@ -1,0 +1,13 @@
+{
+  "normal": {
+    "frames": 6,
+    "exact_rgbv_bytes": 3480,
+    "rgbv_sha256": "50fb3634192258006a88cc5e34a450d28d73dcf7e5e07515be905fb3c1aa48b5",
+    "browser_errors": []
+  },
+  "remapped": {
+    "scene_only_remap": true,
+    "after_revision": 2,
+    "browser_errors": []
+  }
+}

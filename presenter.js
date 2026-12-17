@@ -73,6 +73,8 @@ function build(){
     e.id=n.id;e.className="node "+n.kind;
     Object.assign(e.style,{left:n.x+"px",top:n.y+"px",width:n.w+"px",height:n.h+"px",fontSize:n.size+"px"});
     if(n.stroke)e.style.border="1px solid "+n.stroke;
+    if(n.label)e.setAttribute("aria-label",n.label);
+    if(n.hint)e.title=n.hint;
     if(n.kind==="button"){
       e.type="button";e.textContent=n.text;e.style.backgroundColor=n.fill||"#22384c";
       if(n.fill==="#54e2c0"||n.fill==="#54E2C0")e.style.color="#071b1d";
@@ -86,18 +88,17 @@ function build(){
         e.setAttribute("aria-label","Snap to edit points");
         e.title="Snap to nearby edit points while scrubbing. Hold Shift to bypass.";
       }
-      e.addEventListener("click",()=>act(n.id));
+      e.addEventListener("click",()=>act(n.action));
     }else if(n.kind==="input"){
       e.style.backgroundColor=n.fill||"#101c28";
       e.placeholder=n.text;
-      e.setAttribute("aria-label",({seek_value:"Seek to program frame",source_seek_value:"Seek to source frame",export_path:"Output filename"})[n.id]||n.id);
       if(n.id==="seek_value"){
         e.inputMode="numeric";
-        e.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();act("seek");}});
+        e.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();$("seek").click();}});
       }
       if(n.id==="source_seek_value"){
         e.inputMode="numeric";
-        e.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();act("source_seek");}});
+        e.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();$("source_seek").click();}});
       }
       if(n.id==="export_path"){
         e.value=exportName;

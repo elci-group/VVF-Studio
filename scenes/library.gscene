@@ -1,5 +1,6 @@
 // VVF Studio / Astra 03 / library / desktop, 1440 x 900
 @ontology vvf_studio_library {
+  @state { command: text = "" session; }
   @cell window { position: (0, 0, 0); extent: (1440, 900, 0); fill: #0B0F15
     @cell masthead { position: (0, 0, 0); extent: (1440, 60, 0); fill: #10161F }
     @cell mast_rule { position: (0, 59, 0); extent: (1440, 1, 0); fill: #2B3544 }
@@ -51,4 +52,13 @@
     @cell status_label { position: (22, 863, 0); extent: (80, 34, 0); fill: #54E2C0; text: "STATUS"; text-size: 12 }
     @cell notice { position: (106, 863, 0); extent: (1308, 34, 0); fill: #BAC9D9; text: "Waiting for a project"; text-size: 14 }
   }
+  @interaction dispatch_nav_library { id: "studio.library.nav_library"; trigger: button.nav_library.activate; class: D1; state { write command: text; } input { } set command = "nav_library"; }
+  @interaction dispatch_nav_edit { id: "studio.library.nav_edit"; trigger: button.nav_edit.activate; class: D1; state { write command: text; } input { } set command = "nav_edit"; }
+  @interaction dispatch_nav_deliver { id: "studio.library.nav_deliver"; trigger: button.nav_deliver.activate; class: D1; state { write command: text; } input { } set command = "nav_deliver"; }
+  @interaction dispatch_nav_operations { id: "studio.library.nav_operations"; trigger: button.nav_operations.activate; class: D1; state { write command: text; } input { } set command = "nav_operations"; }
+  @interaction dispatch_asset_catalog { id: "studio.library.asset_catalog"; trigger: button.asset_catalog.activate; class: D1; state { write command: text; } input { } set command = "asset_catalog"; }
+  @interaction dispatch_import_local { id: "studio.library.import_local"; trigger: button.import_local.activate; class: D1; state { write command: text; } input { } set command = "import_local"; }
+  @interaction dispatch_asset_previous { id: "studio.library.asset_previous"; trigger: button.asset_previous.activate; class: D1; state { write command: text; } input { } set command = "asset_previous"; }
+  @interaction dispatch_asset_next { id: "studio.library.asset_next"; trigger: button.asset_next.activate; class: D1; state { write command: text; } input { } set command = "asset_next"; }
+  @interaction dispatch_append { id: "studio.library.append"; trigger: button.append.activate; class: D1; state { write command: text; } input { } set command = "append"; }
 }

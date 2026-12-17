@@ -16,17 +16,31 @@ from studio import Video, MAX_ASSET, HEADER
 from studio_range import RangeError
 
 EVENT = re.compile(r"goya-scene: button '([a-z_]+)' activated\n?")
-ACTIONS = (
-    ("asset_previous", "Asset -"), ("asset_next", "Asset +"), ("append", "Append"),
-    ("clip_previous", "Clip -"), ("clip_next", "Clip +"),
-    ("previous", "Frame -"), ("next", "Frame +"), ("split", "Split"),
-    ("trim_begin", "Set in"), ("trim_end", "Set out"),
-    ("delete", "Delete"), ("undo", "Undo"), ("redo", "Redo"),
-    ("render", "Render"), ("track_next", "Track +"),
-    ("layer_next", "Select layer"), ("place_layer", "Place layer"),
-    ("move_layer", "Move layer"), ("split_layer", "Split layer"),
-    ("delete_layer", "Delete layer"),
-)
+NATIVE_SCENE = Path(__file__).resolve().parent / "scenes/native-controls.gscene"
+ACTIONS = frozenset({
+    "asset_previous",
+    "asset_next",
+    "append",
+    "clip_previous",
+    "clip_next",
+    "previous",
+    "next",
+    "split",
+    "trim_begin",
+    "trim_end",
+    "delete",
+    "undo",
+    "redo",
+    "render",
+    "track_next",
+    "layer_next",
+    "place_layer",
+    "move_layer",
+    "split_layer",
+    "delete_layer",
+})
+SLOTS = ("PROJECT", "ASSET", "TIMELINE", "NOTICE")
+SLOT_TOKEN = re.compile(r'"VVFS_SLOT_(PROJECT|ASSET|TIMELINE|NOTICE)"')
 
 def text(s):
     # GY-LANG literals only: no arbitrary escapes or executable content.
@@ -35,6 +49,9 @@ def text(s):
 class EditingHost:
     def __init__(self, project, codec=None, target=None):
         self.project, self.codec, self.target = project, codec, target
+        self.scene_source = NATIVE_SCENE.read_text(encoding="utf-8")
+        require(sorted(SLOT_TOKEN.findall(self.scene_source)) == sorted(SLOTS),
+                "Native GScene must declare each read-model slot exactly once")
         self.asset_idx = self.clip = self.tick = self.layer = 0
         self.track = 1
         self.notice = "Native Goya connected"
@@ -123,7 +140,7 @@ class EditingHost:
 
     def accept(self, line):
         event = EVENT.fullmatch(line)
-        if event is None or event[1] not in dict(ACTIONS):
+        if event is None or event[1] not in ACTIONS:
             return False
         try:
             self.dispatch(event[1])
@@ -140,18 +157,17 @@ class EditingHost:
             clip_label = f"Clip {self.clip + 1}/{len(clips)}: source {c['in']} to {c['out']} (exclusive)"
         else:
             clip_label = "Timeline empty"
-        controls = []
-        for i, (name, label) in enumerate(ACTIONS):
-            x, y = 7 + i % 5 * 78, 59 + i // 5 * 17
-            controls.append(f'@button {name} {{ position: ({x}, {y}, 0); extent: (74, 16, 0); text: {text(label)}; text-size: 2; fill: #224b55 }}')
         layers = self.project.state()["graph"].get("layers", [])
-        lines = [f"VVF Studio  Rev {r}  Frame {self.tick}/{max(0,count-1)}", f"Asset: {asset_label}",
-                 f"Track {self.track}  Layers {self.layer+1 if layers else 0}/{len(layers)}  {clip_label}", self.notice]
-        nodes = []
-        for id_, y, line in zip(("title", "asset_status", "timeline_state", "status"), (4, 22, 40, 128), lines):
-            nodes.append(f'@cell {id_} {{ position: (8, {y}, 0); extent: (384, 16, 0); text: {text(line)}; text-size: 2.5; fill: #dcecf2 }}')
-        return '\n'.join(["@ontology vvf_studio_native {", "@cell window { extent: (400, 150, 0); fill: #10202b",
-                           *nodes, *controls, "} }", ""])
+        values = {
+            "PROJECT": f"VVF Studio  Rev {r}  Frame {self.tick}/{max(0,count-1)}",
+            "ASSET": f"Asset: {asset_label}",
+            "TIMELINE": f"Track {self.track}  Layers {self.layer+1 if layers else 0}/{len(layers)}  {clip_label}",
+            "NOTICE": self.notice,
+        }
+        # Single pass: a project label that happens to include a slot token
+        # remains ordinary display text, never another substitution.
+        return SLOT_TOKEN.sub(lambda match: text(values[match[1]]), self.scene_source)
+
 
 def publish(path, scene):
     stage = path.with_suffix(".new")
