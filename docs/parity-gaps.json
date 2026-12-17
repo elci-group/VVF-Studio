@@ -29,7 +29,7 @@
     "capability": "Native responsive 4K timeline, not a fully rendered proxy",
     "acceptance": "Run 10-minute UHD24 exact single-stream reference with zero dropped frames after preroll and no full RGBV materialization; separately report UHD30/60, two layers, playback start, p95 seek and total memory.",
     "status": "partial",
-    "evidence": "VVF-STUDIO-EDITORIAL-AV-003.md",
+    "evidence": "docs/evidence/playback/README.md",
     "owner": "Playback performance"
   },
   {
@@ -117,7 +117,7 @@
     "capability": "Source and program monitors, three-point editing, insert and overwrite",
     "acceptance": "Verify explicit source/timeline ranges, track patching, overwrite vs ripple behaviour and one-step undo.",
     "status": "partial",
-    "evidence": "keyboard_browser_trial.py",
+    "evidence": "edit_preflight_browser_trial.py",
     "owner": "Editing engineering"
   },
   {

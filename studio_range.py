@@ -11,6 +11,8 @@ HEADER = struct.Struct("<4s5I")
 MAX_FRAME_BYTES = 32 * 1024**2
 MAX_BATCH_BYTES = 112 * 1024**2
 MAX_BATCH_FRAMES = 4
+MAX_NATIVE_WINDOW_FRAMES = 8
+MAX_NATIVE_WINDOW_BYTES = 192 * 1024**2
 FIELDS = ("width", "height", "num", "den", "count")
 META = re.compile(rb"width=(\d{1,10}) height=(\d{1,10}) frames=(\d{1,10}) timebase=(\d{1,10})/(\d{1,10})\r?\n?\Z")
 
@@ -79,13 +81,15 @@ def inspect_vvf(vvf_executable, source_path):
 inspect_vvf_metadata = inspect_vvf
 
 
-def _iter_range(vvf_executable, source_path, meta, start, end, window, timeout):
+def _iter_range(vvf_executable, source_path, meta, start, end, window, timeout, *, streaming=False):
     """Yields speculative frame arrivals; successful exhaustion verifies the range."""
     w, h, num, den, count = metadata_values(meta)
     if type(start) is not int or type(end) is not int or not 0 <= start < end <= count:
         raise RangeError("Invalid half-open VVF range")
     frame_bytes = w * h * 3
-    if end-start > 64 or not 1 <= window <= MAX_BATCH_FRAMES or window * frame_bytes > MAX_BATCH_BYTES:
+    frame_limit = MAX_NATIVE_WINDOW_FRAMES if streaming else MAX_BATCH_FRAMES
+    byte_limit = MAX_NATIVE_WINDOW_BYTES if streaming else MAX_BATCH_BYTES
+    if end-start > 64 or type(window) is not int or not 1 <= window <= frame_limit or window * frame_bytes > byte_limit:
         raise RangeError("VVF request exceeds Studio's bounded range or window budget")
     cli = executable(vvf_executable)
     cmd = [cli, "decode", str(Path(source_path).resolve()), "-o", "-", "--start", str(start),
@@ -110,8 +114,8 @@ def iter_vvf_range(vvf_executable, source_path, meta, start, end):
 
 
 def stream_vvf_range(vvf_executable, source_path, meta, start, end, window):
-    """One native process for up to 64 frames; window and pipe backpressure bound buffering."""
-    return _iter_range(vvf_executable, source_path, meta, start, end, window, 180)
+    """One native process for up to 64 frames, with a separate bounded decode window."""
+    return _iter_range(vvf_executable, source_path, meta, start, end, window, 180, streaming=True)
 
 
 def read_vvf_range(vvf_executable, source_path, meta, start, end):

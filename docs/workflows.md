@@ -66,3 +66,17 @@ GOYA_STUDIO_BIN=/path/to/goya-studio CHROMIUM=/path/to/chromium python keyboard_
 
 Omit `CHROMIUM` to use Playwright's installed headless browser. Set
 `STUDIO_KEYBOARD_SCREENSHOT` to a path to save the tested help dialog.
+
+### Check a source edit before committing
+
+After setting Source In and Out, move the Program playhead to the V1
+destination. The Edit workspace shows the exact inclusive destination
+range. **Insert on V1** previews the new base-track duration and counts
+upper clips that shift or split. **Overwrite on V1** shows how many base
+frames it replaces or adds at the end and leaves upper clips in position.
+An unmarked source or a playhead beyond V1 disables both actions.
+
+Exercise this impact preview against the committed project graph with
+`python edit_preflight_browser_trial.py`. Use the same `GOYA_STUDIO_BIN`
+and `CHROMIUM` settings as for the keyboard trial. To record the tested
+workspace, set `STUDIO_PREFLIGHT_SCREENSHOT` to an output path.

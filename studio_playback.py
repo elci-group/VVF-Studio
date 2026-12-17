@@ -4,7 +4,10 @@ from itertools import islice
 from pathlib import Path
 
 from studio import HEADER, StudioError, Video, index, require
-from studio_range import MAX_BATCH_BYTES, MAX_BATCH_FRAMES, stream_vvf_range
+from studio_range import (
+    MAX_BATCH_BYTES, MAX_BATCH_FRAMES, MAX_NATIVE_WINDOW_BYTES, MAX_NATIVE_WINDOW_FRAMES,
+    stream_vvf_range,
+)
 
 
 def fingerprint(path):
@@ -32,13 +35,20 @@ class TimelinePlayback:
             require(fingerprint(path) == before, "source changed while preparing playback")
             self.sources[identity] = path, project.asset(identity), before
 
-    def batches(self, first=0, end=None, batch=MAX_BATCH_FRAMES, stream=True):
+    def batches(self, first=0, end=None, batch=MAX_BATCH_FRAMES, stream=True, *, native_window=None):
         first = index(first, "first frame")
         end = self.count if end is None else index(end, "exclusive end frame")
         if not first < end <= self.count or type(batch) is not int or not 1 <= batch <= MAX_BATCH_FRAMES:
             raise StudioError("invalid playback range or batch size")
+        if native_window is not None and (not stream or type(native_window) is not int
+                                          or not 1 <= native_window <= MAX_NATIVE_WINDOW_FRAMES):
+            raise StudioError("invalid window for continuous native streaming")
         frame_bytes = self.video.frame_bytes
         step = min(batch, MAX_BATCH_BYTES // frame_bytes)
+        # A bigger native window amortises coded-brick parsing; host delivery
+        # stays limited to the caller's batch. Keep the existing default for
+        # random-seek/low-startup use and account for reconstructed frame bytes.
+        window = min(native_window or step, MAX_NATIVE_WINDOW_BYTES // frame_bytes)
         for left, right, asset, source_start in self.spans:
             here, stop = max(first, left), min(end, right)
             if here >= stop:
@@ -55,7 +65,7 @@ class TimelinePlayback:
                     offset = source_start+span_pos-left
                     require(fingerprint(path) == original, "immutable source changed during playback")
                     with closing(stream_vvf_range(self.project.vvf,path,video,offset,
-                                                  offset+span_end-span_pos,step)) as native:
+                                                  offset+span_end-span_pos,min(window,span_end-span_pos))) as native:
                         for pos in range(span_pos,span_end,step):
                             n = min(step,span_end-pos)
                             frames = tuple(islice(native,n))

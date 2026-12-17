@@ -53,8 +53,8 @@
     @cell edit_cut_rule { position: (301, 492, 0); extent: (774, 1, 0); fill: #2B3544 }
     @button insert_range { position: (301, 504, 0); extent: (380, 41, 0); fill: #54E2C0; text: "Insert on V1"; text-size: 15 }
     @button overwrite_range { position: (695, 504, 0); extent: (380, 41, 0); fill: #193C3D; text: "Overwrite on V1"; text-size: 15 }
-    @cell insert_effect { position: (301, 551, 0); extent: (380, 23, 0); fill: #BAC9D9; text: "Makes room and shifts later video on all tracks."; text-size: 12 }
-    @cell overwrite_effect { position: (695, 551, 0); extent: (380, 23, 0); fill: #BAC9D9; text: "Replaces V1 in range. Upper tracks stay in place."; text-size: 12 }
+    @cell insert_effect { position: (301, 551, 0); extent: (380, 33, 0); fill: #BAC9D9; text: "Makes room and shifts later video on all tracks."; text-size: 12 }
+    @cell overwrite_effect { position: (695, 551, 0); extent: (380, 33, 0); fill: #BAC9D9; text: "Replaces V1 in range. Upper tracks stay in place."; text-size: 12 }
     @cell inspector { position: (1097, 72, 0); extent: (331, 510, 0); fill: #131922 }
     @cell clip_title { position: (1113, 82, 0); extent: (298, 34, 0); fill: #EFF4FA; text: "Base clip"; text-size: 17 }
     @cell clip_info { position: (1113, 120, 0); extent: (298, 42, 0); fill: #BAC9D9; text: "No base clip selected"; text-size: 14 }

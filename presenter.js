@@ -105,6 +105,9 @@ function build(){
       e.setAttribute("aria-label",source?"Source monitor":"Program monitor");
       e.setAttribute("aria-keyshortcuts",source?"ArrowLeft ArrowRight I O":"ArrowLeft ArrowRight I O Space");
     }
+    if(n.id==="destination_detail")e.setAttribute("aria-live","polite");
+    if(n.id==="insert_range"||n.id==="overwrite_range")
+      e.setAttribute("aria-describedby","destination_detail "+(n.id==="insert_range"?"insert_effect":"overwrite_effect"));
     scene.append(e);
   }
   for(const id of ["project_name","revision","notice","asset_name","asset_info","clip_info","track_info",
@@ -278,13 +281,31 @@ function receiptLine(r){
  if(r.format==="VVF+PCM ZIP")return "Verified N0 picture · exact edited PCM · member hashes checked";
  return r.verification||"Verified local output";
 }
+function editPlan(a,ss){
+ const length=baseLength(), at=tick;
+ if(!a||!ss||ss.in===null||ss.out===null||ss.in>ss.out)
+   return {reason:"Mark Source In and Out to preview an edit."};
+ if(at>length)return {reason:"Outside V1 · seek to V1 or its end."};
+ const count=ss.out-ss.in+1, replaced=Math.min(count,length-at), extension=count-replaced;
+ const layers=state.graph.layers||[];
+ const shifted=layers.filter(c=>c.at>=at).length;
+ const split=layers.filter(c=>c.at<at&&c.at+c.out-c.in>at).length;
+ const span=n=>n===1?"1 frame":n+" frames";
+ const ripple=[shifted?shifted+" shift":null,split?split+" split":null].filter(Boolean).join(" · ");
+ return {
+   source:{asset:a.id,in:ss.in,out:ss.out+1,at},
+   destination:"V1 destination · "+(count===1?"frame "+at:"frames "+at+"–"+(at+count-1)+" inclusive"),
+   insert:"Adds "+span(count)+" · V1 "+length+" → "+(length+count)+" · "+(ripple?"Upper clips: "+ripple:"Upper clips unaffected"),
+   overwrite:[replaced?"Replaces "+span(replaced):null,extension?"extends "+span(extension):null].filter(Boolean).join(" + ")+" · Upper clips unchanged",
+ };
+}
 function draw(){
  const a=state.assets.find(x=>x.id===assetId), c=selected(), t=c?c.in+tick-c.at:-1;
  const layer=c?.group==="layer", inClip=!!c&&t>=c.in&&t<c.out, inside=inClip&&t>c.in;
  const ss=sourceState(), job=state.jobs.at(-1);
  const marked=!!a&&ss.in!==null&&ss.out!==null&&ss.in<=ss.out;
  const range=ss ? "In "+(ss.in??"—")+" · Out "+(ss.out??"—")+(marked?" · "+(ss.out-ss.in+1)+" frames":"") : "No source range";
- const canEdit=marked&&tick<=baseLength();
+ const plan=editPlan(a,ss), canEdit=!!plan.source;
  const binding={
    project_name:state.project, revision:"REV "+String(state.revision).padStart(3,"0"),
    asset_audio_info:a?(a.audio?"Stereo PCM 48 kHz · follows V1":"Picture only · silence on V1"):"No source",
@@ -297,7 +318,9 @@ function draw(){
    track_info:"TARGET V"+(track+1)+(c?" / SELECTED V"+(c.track+1):""),
    playhead:clock(tick),duration:state.frames+" frames",
    source_playhead:ss?"F "+String(ss.tick).padStart(5,"0"):"No source",source_range:range,
-   destination_detail:tick<=baseLength()?"V1 destination · frame "+tick:"Outside V1 · seek to V1",
+   destination_detail:plan.destination||plan.reason,
+   insert_effect:plan.insert||"Insert makes room on V1 and ripples upper video.",
+   overwrite_effect:plan.overwrite||"Overwrite replaces V1 without moving upper video.",
    notice:notice||"Local project · no cloud delivery",
    export_status:job?(job.revision!==state.revision?"EARLIER EXPORT · ":"")+job.status.toUpperCase()+"  /  REV "+job.revision:"READY TO QUEUE",
    export_receipt:job?.receipt?"SHA-256  "+job.receipt.output_sha256+"\n"+job.receipt.frames+" frames  ·  "+job.receipt.bytes.toLocaleString()+" bytes\n"+receiptLine(job.receipt):
@@ -305,7 +328,10 @@ function draw(){
    audit_status:"Project readable  ·  "+state.assets.length+" assets  ·  "+state.frames+" frames",
    audit_details:state.recent.length?state.recent.join("\n"):"No operations in this session."
  };
- for(const [id,text] of Object.entries(binding))nodeText(id,text);
+ for(const [id,text] of Object.entries(binding)){
+   if(id==="destination_detail"&&$(id)?.textContent===text)continue;
+   nodeText(id,text);
+ }
  if(view==="edit")nodeText("clip_title",layer?"Selected layer":"Base clip");
  const receipt=$("export_receipt");
  if(receipt&&!$("download_export")){
@@ -460,10 +486,11 @@ async function act(id){
        break;
      case "source_clear_marks":
        if(!ss)return;ss.in=null;ss.out=null;tell("Source marks cleared.");break;
-     case "insert_range":case "overwrite_range":
-       if(!a||ss.in===null||ss.out===null||ss.in>ss.out)throw Error("Mark a valid source In and Out first.");
-       if(tick>baseLength())throw Error("Choose a V1 frame or the end of V1.");
-       command={op:id==="insert_range"?"insert-range":"overwrite-range",asset:a.id,in:ss.in,out:ss.out+1,at:tick};break;
+     case "insert_range":case "overwrite_range":{
+       const plan=editPlan(a,ss);
+       if(!plan.source)throw Error(plan.reason);
+       command={op:id==="insert_range"?"insert-range":"overwrite-range",...plan.source};break;
+     }
      case "play_toggle":return play();
      case "preview_timeline":{
        if(state.proxy?.status==="ready")return audible();

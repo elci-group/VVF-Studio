@@ -11,7 +11,7 @@ import statistics
 import sys
 import time
 
-from studio_range import FIELDS, HEADER, inspect_vvf, read_vvf_range
+from studio_range import FIELDS, HEADER, MAX_NATIVE_WINDOW_FRAMES, inspect_vvf, read_vvf_range
 
 
 def request(raw):
@@ -43,12 +43,12 @@ def schedule(clip, batch):
         yield path, meta, first, min(first+batch, b)
 
 
-def measure(cli, clips, batch, fps, project=None, stream=True):
+def measure(cli, clips, batch, fps, project=None, stream=True, native_window=None):
     elapsed = []
     begin = time.perf_counter()
     def inputs():
         if project is not None:
-            for _, frames in project.batches(batch=batch, stream=stream):
+            for _, frames in project.batches(batch=batch, stream=stream, native_window=native_window):
                 yield frames
         else:
             for clip in clips:
@@ -94,6 +94,9 @@ def main():
     p.add_argument("--clip",type=request,action="append",default=[])
     p.add_argument("--project",type=Path,help="Benchmark the actual resolved Studio edit graph")
     p.add_argument("--restart-per-batch",action="store_true",help="Use separate native requests per project batch")
+    p.add_argument("--native-window",type=int,choices=range(1,MAX_NATIVE_WINDOW_FRAMES+1),
+                   help="Native reconstruction window, independent of host delivery batch")
+    p.add_argument("--project-reference",type=Path,help="Untimed comparison against independent edited RGBV")
     p.add_argument("--reference",type=Path,action="append",default=[])
     p.add_argument("--batch",type=int,choices=(1,2,3,4),default=4)
     p.add_argument("--repeats",type=int,choices=range(1,6),default=3)
@@ -104,6 +107,8 @@ def main():
         p.error("Select a Studio project or one or more --clip slices")
     if not math.isfinite(a.fps) or a.fps<=0 or (a.reference and len(a.reference)!=len(a.clip)):
         p.error("Positive target FPS required; provide no references or one per clip")
+    if (a.project_reference and not a.project) or (a.native_window is not None and (not a.project or a.restart_per_batch)):
+        p.error("Project streaming is required for a native window or a project reference")
     clips = []
     for path, start, end in a.clip:
         meta=inspect_vvf(a.vvf,path)
@@ -124,26 +129,41 @@ def main():
         readiness=round((time.perf_counter()-begin)*1000,2)
         graph_spans=[dict(first=l,end=r,source=ident[:12] if ident else None,
                           source_first=off) for l,r,ident,off in session.spans]
+    project_digest = None
     try:
         passes = []
         for number in range(1,a.repeats+1):
-            result=measure(a.vvf,clips,a.batch,a.fps,session,not a.restart_per_batch)
+            result=measure(a.vvf,clips,a.batch,a.fps,session,not a.restart_per_batch,a.native_window)
             passes.append(result)
             if a.report_progress:
                 print(f"Pass {number}: {result['effective_fps']:.3f} fps, "
                       f"{result['late_frames_after_first_ready']} late frames",file=sys.stderr,flush=True)
+        timed_rss = peak_rss_mib()
+        if a.project_reference:
+            sha = hashlib.sha256()
+            with a.project_reference.open("rb") as ref:
+                if ref.read(HEADER.size) != session.video.header():
+                    raise ValueError("Timeline reference header differs")
+                for _, frames in session.batches(batch=a.batch, stream=not a.restart_per_batch, native_window=a.native_window):
+                    for pixels in frames:
+                        if ref.read(len(pixels)) != pixels:
+                            raise ValueError("Timeline pixels differ from the RGBV reference")
+                        sha.update(pixels)
+                if ref.read(1):
+                    raise ValueError("Timeline reference has trailing data")
+            project_digest = sha.hexdigest()
     finally:
         if project:
             project.close()
     out = {"scope":"Headless Studio range delivery; no Goya rendering or display present, no audio",
            "workload": [{"source":p.name,"first":s,"end":e,"source_frames":m["count"],"source_fps":m["den"]/m["num"]}
                         for p,m,s,e in clips], "target_fps":a.fps,"batch_frames":a.batch,"workers_per_call":2,
-           "graph_spans":graph_spans,"project_preparation_ms":readiness,
+           "requested_native_window":a.native_window,"graph_spans":graph_spans,"project_preparation_ms":readiness,
            "project_stream_contiguous_ranges":bool(session and not a.restart_per_batch),
            "platform":platform.platform(), "affinity_cpus":len(os.sched_getaffinity(0)) if hasattr(os,"sched_getaffinity") else os.cpu_count(),
            "measurements":passes,"median_effective_fps":round(statistics.median(r["effective_fps"] for r in passes),3),
-           "max_rss_mib_separate_not_additive":peak_rss_mib(),
-           "exact_reference_rgb8_sha256_untimed":verify(a.vvf,clips,a.batch,a.reference) if a.reference else None}
+           "max_rss_mib_separate_not_additive":timed_rss,
+           "exact_reference_rgb8_sha256_untimed":verify(a.vvf,clips,a.batch,a.reference) if a.reference else project_digest}
     print(json.dumps(out,indent=2))
 
 
