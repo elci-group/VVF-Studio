@@ -1,0 +1,47 @@
+# VVF Studio workflows
+
+Start with the [local launch instructions](../README.md#run-it). The captures below show the actual browser presenter with generated test footage. The written steps cover the same actions without relying on motion or colour in the GIFs.
+
+## 1. Import two clips and cut the sequence
+
+![Import two local clips, append the first to V1, trim it and place the second on a higher video track.](media/ingest-edit.gif)
+
+1. In **Library**, click **Import local media**. Choose a supported local video and set the intended frame rate. Leave **Discard audio** unchecked if you want to retain supported audio.
+2. Select the first asset and click **Append to sequence**. Open **Edit**. V1 contains the picture cut and A1 displays the linked audio.
+3. Seek to the desired timeline frame. Use **Set start here**, **Keep through here**, or **Split at frame** on the base clip. Use **Undo** to reverse an edit.
+4. Select the second asset, choose the overlay track in the placement controls, seek to the intended position and click **Place at frame**. Upper video tracks cover the picture underneath where they overlap; they don't change A1.
+
+![Edit workspace showing an edited base sequence, an overlapping picture-only cutaway, and the linked audio lane.](media/edit.png)
+
+Picture layers require matching normalised dimensions and frame rate. This preview doesn't mix arbitrary frame rates or resize clips implicitly. Supported conventional input is normalised to SDR RGB8 and, when retained, one aligned audio stream becomes 48 kHz stereo PCM. If Studio rejects the input, use an explicitly normalised source or discard audio only if you intend a silent clip.
+
+## 2. Hear the edited sequence and make deliverables
+
+![Build the current revision’s audible proxy, play it, then use Deliver to make the MP4 and verified master.](media/preview-deliver.gif)
+
+1. In **Edit**, choose **Build audible preview**. When Studio reports that it's ready, click **Play with audio**.
+2. Check both the picture cut and the A1 timing. The prepared proxy plays in the browser. Frame inspection is separate; an edit invalidates the old proxy, so rebuild it after a change.
+3. Open **Deliver** and enter an output name. Click **Export MP4** to make a shareable H.264/AAC copy.
+4. Click **Export master** to make a ZIP containing `video.vvf`, `audio.wav` and `manifest.json`. Wait for verification, then use the corresponding **Download** links. **Export silent VVF** is available when you only need picture.
+
+![Deliver workspace showing the selected sequence, export choices and download links for the completed MP4 and master ZIP.](media/deliver.png)
+
+| Output | Use it for | Fidelity |
+| --- | --- | --- |
+| MP4 | Review and ordinary playback | Lossy H.264 picture and AAC sound |
+| Master ZIP | An exact copy of the edited timeline | N0 VVF picture and rendered PCM samples, with hashes in the manifest |
+| Silent VVF | Picture-only output | N0 VVF picture, without audio |
+
+The proxy is bounded to 30 seconds or 1 GiB of streamed RGB input, whichever comes first, and is at most 1280×720. Fast playback *after preparation* does not mean Studio can decode 4K in real time. Standard exports and master verification can use significant temporary disk space. See [the AV trial](../VVF-STUDIO-EDITORIAL-AV-003.md#evidence) for measured results and qualification limits.
+
+## Reproduce the AV workflow test
+
+With the [runtime binaries](../README.md#development-checks) set, FFmpeg/FFprobe and Python Playwright installed, run the browser test from the repository root. Set `CHROMIUM` to a locally installed Chromium executable that plays H.264/AAC if the default path differs.
+
+```sh
+STUDIO_EVIDENCE=/tmp/studio-av-evidence \
+CHROMIUM=/usr/bin/chromium \
+python3 av_browser_trial.py
+```
+
+It creates its own local clips, exercises the presenter over loopback, and checks MP4 delivery and the exact master. It saves evidence to `STUDIO_EVIDENCE`; it doesn't require personal footage.
