@@ -6,9 +6,15 @@
     "benchmark": "Both",
     "capability": "Reproducible dependency graph and fresh Linux CI",
     "acceptance": "Build from empty dependency cache at exact pinned revisions; compile actual GScene; run unit and real editor-to-export smoke tests.",
-    "status": "blocked",
-    "evidence": "https://github.com/elci-group/VVF-Studio/actions/runs/49977410451",
-    "owner": "Build and release"
+    "status": "verified",
+    "evidence": "docs/BUILD-QUALIFICATION.md",
+    "owner": "Build and release",
+    "verification": {
+      "commit": "06f8ead9b94166bad32e20150bf8983e0d8c93af",
+      "test": "Clean locked VVF and Goya build, hosted native suite, and real Chromium edit-to-export smoke on parity head 4951b2e.",
+      "reviewer": "Studio qualification, independent integration rerun",
+      "artifact": "https://github.com/elci-group/VVF-Studio/actions/runs/50036626355"
+    }
   },
   {
     "id": "ST-002",
