@@ -23,9 +23,15 @@
     "benchmark": "Both",
     "capability": "Atomic saves, autosave, undo, recovery, upgrade and rollback",
     "acceptance": "Kill or exhaust disk during every write phase; reopen last committed revision; migrate and restore versioned fixture projects without losing edits.",
-    "status": "partial",
+    "status": "verified",
     "evidence": "docs/RECOVERY-FAULT-MATRIX.md",
-    "owner": "Project integrity engineering"
+    "owner": "Project integrity engineering",
+    "verification": {
+      "commit": "8be942c7b5c73526137094ed032bb55581395596",
+      "test": "Linux controlled fault matrix across SQLite commit, checkpoints, rotation, fresh initialization, copy-upgrade and recovery; 136 native tests and real Chromium rescue passed.",
+      "reviewer": "Studio qualification, independent integration rerun",
+      "artifact": "https://github.com/elci-group/VVF-Studio/blob/8be942c7b5c73526137094ed032bb55581395596/docs/RECOVERY-FAULT-MATRIX.md"
+    }
   },
   {
     "id": "ST-003",
