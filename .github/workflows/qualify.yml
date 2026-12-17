@@ -17,7 +17,7 @@ jobs:
       - name: Install media and build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg patch build-essential pkg-config cmake libasound2-dev libwayland-dev libxkbcommon-dev libfontconfig1-dev
+          sudo apt-get install -y ffmpeg patch build-essential pkg-config cmake libasound2-dev libwayland-dev libxkbcommon-dev libfontconfig1-dev weston
       - name: Verify the parity ledger with pinned Deliver
         run: |
           cargo install --locked --git https://github.com/elci-group/deliver.git --rev 8560413a659e1d28171a72551bf11b68b9f54a03 deliver
@@ -29,3 +29,24 @@ jobs:
           VVF_STUDIO_TEST_VVF: ${{ github.workspace }}/.studio-deps/target-vvf/release/vvf
           GOYA_STUDIO_BIN: ${{ github.workspace }}/.studio-deps/target-goya/release/goya-studio
         run: deliver --spec deliver-qualification.toml --strict
+      - name: Verify the native Program snapshot on Wayland
+        env:
+          VVF_STUDIO_TEST_VVF: ${{ github.workspace }}/.studio-deps/target-vvf/release/vvf
+          GOYA_STUDIO_BIN: ${{ github.workspace }}/.studio-deps/target-goya/release/goya-studio
+        run: |
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          export WAYLAND_DISPLAY=studio-test
+          weston_major="$(weston --version | awk '{split($2,v,"."); print v[1]}')"
+          backend=headless
+          if [ "$weston_major" -lt 14 ]; then backend=headless-backend.so; fi
+          weston --backend="$backend" --shell=kiosk-shell.so --use-pixman --no-config \
+            --socket="$WAYLAND_DISPLAY" --width=960 --height=640 >"$XDG_RUNTIME_DIR/weston.log" 2>&1 &
+          compositor=$!
+          trap 'kill "$compositor" 2>/dev/null || true; cat "$XDG_RUNTIME_DIR/weston.log"; rm -rf -- "$XDG_RUNTIME_DIR"' EXIT
+          for attempt in {1..100}; do
+            [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] || break
+            kill -0 "$compositor" || exit 1
+            sleep 0.1
+          done
+          test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
+          python3 native_program_wayland_trial.py

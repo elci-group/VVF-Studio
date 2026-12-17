@@ -1,0 +1,105 @@
+"""Native Program frame keys, exact VVF picture samples and bounded renderer IPC."""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from native_program import HEADER, MAGIC, MAX_HEIGHT, MAX_WIDTH, SCENE, display_sample, snapshot
+from studio import Codec, Project, StudioError, Video
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def create_fixture(tmp):
+    """Distinct frames and quadrants so layer/order/channel errors are visible."""
+    cli = os.environ["VVF_STUDIO_TEST_VVF"]
+    raw, vvf = tmp / "source.rgbv", tmp / "source.vvf"
+    width, height = 96, 64
+    def pixels(i):
+        colours = [(31 + 20*i, 48, 87), (77, 80 + 20*i, 10), (191, 44, 13 + 20*i), (41, 125, 176)]
+        def row(a, b):
+            return bytes(a) * (width//2) + bytes(b) * (width//2)
+        return row(*colours[:2]) * (height//2) + row(*colours[2:]) * (height//2)
+    frames = [pixels(i) for i in range(4)]
+    raw.write_bytes(Video(width, height, 1, 24, len(frames)).header() + b"".join(frames))
+    subprocess.run([cli, "encode", str(raw), "-o", str(vvf), "--tiled", "--max-error", "0"],
+                   check=True, capture_output=True, timeout=30)
+    p = Project(tmp/"edit", create=True, vvf=cli)
+    try:
+        asset = Codec(cli).import_vvf(p, vvf)
+        p.command({"op": "append", "asset":asset, "in": 0, "out":3}, 0, "base")
+        p.command({"op": "place", "asset":asset, "in": 3, "out":4, "track":1, "at":1}, 1, "overlay")
+    except BaseException:
+        p.close()
+        raise
+    return p, width, height, frames
+
+
+class NativeProgram(unittest.TestCase):
+    def test_exact_base_overlay_and_revision_change(self):
+        with tempfile.TemporaryDirectory() as d:
+            p, width, height, frames = create_fixture(Path(d))
+            try:
+                for tick, source in enumerate((0, 3, 2)):
+                    w, h, shot = snapshot(p, 2, tick)
+                    self.assertEqual((w, h), (width, height))
+                    self.assertEqual(bytes(shot[3::4]), b"\xff" * (w*h))
+                    self.assertEqual(bytes(v for i, v in enumerate(shot) if i % 4 != 3), frames[source])
+                with self.assertRaisesRegex(StudioError, "stale Program"):
+                    snapshot(p, 1, 1)
+                with self.assertRaisesRegex(StudioError, "outside timeline"):
+                    snapshot(p, 2, 3)
+                other = Project(Path(d)/"edit")
+                original = p.frame
+                try:
+                    def edit_after_decode(tick):
+                        data = original(tick)
+                        other.command({"op":"undo"}, 2, "peer")
+                        return data
+                    with patch.object(p, "frame", side_effect=edit_after_decode):
+                        with self.assertRaisesRegex(StudioError, "stale Program"):
+                            snapshot(p, 2, 1)
+                    alternate = snapshot(p, 3, 1)[2]
+                    self.assertNotEqual(alternate, shot)
+                    self.assertEqual(bytes(v for i, v in enumerate(alternate) if i%4 != 3), frames[1])
+                finally:
+                    other.close()
+            finally:
+                p.close()
+
+    def test_display_budget_and_independent_pixel_mapping(self):
+        video = Video(3840, 2160, 1, 24, 1)
+        row = b"".join(bytes((p % 256, (p + 1) % 256, 90)) for p in range(video.width))
+        w, h, rgba = display_sample(video, row * video.height)
+        self.assertLessEqual(w, MAX_WIDTH)
+        self.assertLessEqual(h, MAX_HEIGHT)
+        self.assertEqual((w, h), (768, 432))
+        self.assertEqual(rgba[4:8], bytes((5, 6, 90, 255)))
+        self.assertEqual(rgba[-4:], bytes((251, 252, 90, 255)))
+        with self.assertRaisesRegex(StudioError, "Incomplete"):
+            display_sample(video, b"")
+
+    def test_renderer_rejects_malformed_packets_before_display(self):
+        goya = os.environ["GOYA_STUDIO_BIN"]
+        command = [goya, "studio-program", str(SCENE), "1"]
+        valid = HEADER.pack(MAGIC, 7, 1, 1, 1)
+        packets = (
+            (b"x" * 32, "invalid Program picture magic"),
+            (valid[:20], "truncated Program header"),
+            (HEADER.pack(MAGIC, 7, 1, 0xffffffff, 1), "invalid Program picture dimensions"),
+            (valid + b"123", "truncated Program picture"),
+            (valid + bytes((1,2,3,0)), "opaque RGBA8"),
+            (valid + bytes((1,2,3,255,0)), "trailing Program picture bytes"),
+        )
+        for data, error in packets:
+            with self.subTest(error=error):
+                run = subprocess.run(command, input=data, capture_output=True, timeout=6)
+                self.assertNotEqual(run.returncode, 0)
+                self.assertIn(error.encode(), run.stderr)
+        env = {**os.environ, "XDG_RUNTIME_DIR":"/not-a-display", "WAYLAND_DISPLAY":"no-socket"}
+        env.pop("WAYLAND_SOCKET", None)
+        run = subprocess.run(command, input=valid+bytes((1,2,3,255)), env=env, capture_output=True, timeout=6)
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn(b"Wayland display unavailable", run.stderr)

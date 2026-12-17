@@ -138,3 +138,38 @@ a revisioned trim with undo/redo, and a second launch where only the GScene
 changes: K replaces Right Arrow in Source and J replaces I for a Program trim.
 Help and accessible key metadata reflect the remap at 390 px. The timeline trial checks directional focus across tracks
 and confirms that navigation alone does not mutate the project.
+
+### Native Program still: first Wayland presentation slice
+
+Keep the regular editor launcher unchanged unless explicitly asked for a
+native Program frame. The first native target is a **read-only still**:
+GScene owns the native window's Program title, metadata row, picture pane
+and backdrop. The host pins one journal revision and frame number, uses
+the existing exact VVF source-range reader, then converts only that picture
+to a bounded, aspect-preserving display sample. The Rust/Wayland renderer
+takes a local binary input with a fixed header and one RGBA frame; no HTTP,
+browser, temporary RGBV clip, or new codec. Source RGB, stored project data
+and export remain unchanged. The title must identify the presented picture
+as a snapshot, not follow a later edit or imply continuous playback.
+
+Acceptance: verify independent exact pixel samples from real native VVF
+media, compare base/layer resolution, refuse stale revisions and malformed
+frames, require a real Wayland buffer commit even in headless-compositor
+qualification, and fail cleanly when the display is unavailable. Resize
+must not spill picture pixels outside the authored pane. A standalone
+Program still is not completion of the native editor or real-time 4K.
+
+On a Linux Wayland session, open timeline frame 12 at revision 4:
+
+```sh
+sh run-local.sh /path/to/project --native-program 12 --revision 4
+```
+
+Frame numbers are zero-based. Omit the revision to use the current one at
+launch; the window stays on that snapshot. Exit by closing the window.
+`tests/test_native_program.py` compares decoded N0 VVF base/layer
+frames against an independently generated source, tests a concurrent edit
+and checks the Rust packet rejects invalid lengths and dimensions. The
+hosted Wayland trial additionally requires a real `wl_buffer` attachment
+and commit from the normal launcher under Weston. It does not measure
+playback speed or qualify other editing controls.
