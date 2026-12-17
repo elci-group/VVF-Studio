@@ -44,6 +44,23 @@ python3 studio.py /tmp/studio-project render /tmp/verified.vvf --vvf /path/to/bi
 ```
 The examples are placeholders, not contacted endpoints. HTTPS only, no redirects, userinfo, signed queries, auth picker, real-time streaming, or automatic retries. Explicit `--local-ip` permits the exact resolved non-public destination only. DNS results are vetted and pinned; TLS hostname validation remains enabled. An HTTP response is not remote integrity proof. If delivery fails, local output remains and remote status is ambiguous. Certificate trust follows system trust; fixture-only custom CA can be passed to the transport module but no CLI trust override. Current deadline checks are best-effort between bounded reads/writes; OS-enforced hard resource quotas and malicious media isolation are still required. No credential is written to project graph.
 
+## Checkpoint and recover a project
+
+```sh
+python3 studio.py ./my-edit checkpoint ./edit.checkpoint
+python3 studio.py ./my-edit recover ./edit.checkpoint ./recovered-edit
+python3 studio.py ./recovered-edit state
+```
+
+A checkpoint captures committed edits, undo/redo history and media identities.
+It does **not** contain the source media: back up the project's `assets`
+directory separately. Recovery can run even if the original project database
+is gone, provided the checkpoint and matching media remain. Studio verifies
+the media and writes only to a new directory; an existing destination is
+never overwritten. If a hard interruption leaves an incomplete recovery
+directory without `project.sqlite3`, use a fresh destination on retry.
+These commands are explicit; they do not enable automatic backups.
+
 ## Goya and 4K playback qualification
 
 On a Linux Wayland desktop, launch the editing controls with the actual Goya scene executable:

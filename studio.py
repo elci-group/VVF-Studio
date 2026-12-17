@@ -585,6 +585,11 @@ def main(argv=None):
     sub.add_parser("init")
     sub.add_parser("state")
     sub.add_parser("assets")
+    backup = sub.add_parser("checkpoint", help="Save a committed edit and undo history, without media")
+    backup.add_argument("path", type=Path)
+    restore = sub.add_parser("recover", help="Restore a checkpoint and verified media to a new project")
+    restore.add_argument("checkpoint", type=Path)
+    restore.add_argument("target", type=Path)
     imp = sub.add_parser("import")
     imp.add_argument("path", type=Path)
     imp.add_argument("--vvf", help="trusted path to real VVF CLI for .vvf sources")
@@ -624,10 +629,18 @@ def main(argv=None):
     preview.add_argument("path", type=Path)
     preview.add_argument("--vvf", help="trusted VVF CLI for native source playback")
     args = p.parse_args(argv)
+    if args.action == "recover":
+        from studio_recovery import recover
+        # The original database may be damaged or gone; only its media is read.
+        print(json.dumps(recover(args.project / "assets", args.checkpoint, args.target), sort_keys=True))
+        return 0
     project = Project(args.project, create=args.action == "init", vvf=getattr(args,"vvf",None))
     try:
         if args.action in ("init", "state"):
             result = project.state()
+        elif args.action == "checkpoint":
+            from studio_recovery import checkpoint
+            result = checkpoint(project, args.path)
         elif args.action == "assets":
             result = project.list_assets()
         elif args.action == "import":
