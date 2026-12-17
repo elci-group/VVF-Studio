@@ -27,7 +27,15 @@ for key, directory in (("rugid","RUGID"),("vvf","vvf"),("goya","goya")):
         package, binary = item["package"], item["binary"]
         if not all(re.fullmatch(r"[a-z0-9-]+", value) for value in (package, binary)):
             raise SystemExit(f"Invalid build target for {key}")
-    print(directory,item["url"],item["rev"],package,binary)
+    before = after = "-"
+    if "lock_patch" in item:
+        if key != "goya":
+            raise SystemExit("Only Goya may use the compatibility lock patch")
+        before = item["lock_patch"]["before_sha256"]
+        after = item["lock_patch"]["after_sha256"]
+        if not all(re.fullmatch(r"[0-9a-f]{64}", value) for value in (before, after)):
+            raise SystemExit("Invalid Goya lockfile checksum")
+    print(directory,item["url"],item["rev"],package,binary,before,after)
 PY
 )
 stage=
@@ -35,7 +43,7 @@ cleanup() { if [ -n "$stage" ]; then rm -rf -- "$stage"; fi; }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-while read -r directory url rev package binary; do
+while read -r directory url rev package binary before after; do
     checkout="$deps/$directory"
     if [ ! -e "$checkout" ] && [ ! -L "$checkout" ]; then
         stage=$(mktemp -d "$deps/.checkout-$directory.XXXXXX")
@@ -59,9 +67,31 @@ done <<INPUT
 $lock
 INPUT
 [ "$fetch_only" -eq 0 ] || exit 0
-while read -r directory url rev package binary; do
+verify_lock() {
+    if ! printf '%s  %s\n' "$1" "$2" | sha256sum --check --status; then
+        printf 'Goya Cargo.lock checksum does not match the Studio pin: %s\n' "$2" >&2
+        exit 1
+    fi
+}
+while read -r directory url rev package binary before after; do
     [ "$package" != "-" ] || continue
-    (cd "$deps/$directory" && CARGO_TARGET_DIR="$deps/target-$directory" cargo build --locked --release -p "$package" --bin "$binary")
+    build_dir="$deps/$directory"
+    if [ "$before" != "-" ]; then
+        # The public RUGID source pinned by Studio differs from the original
+        # Goya workspace lock. Use a digest-checked compatibility patch in a
+        # temporary sibling checkout; do not unlock Cargo or mutate the pin.
+        stage=$(mktemp -d "$deps/.build-$directory.XXXXXX")
+        git -C "$build_dir" archive --format=tar --output="$stage/.source.tar" "$rev"
+        tar -xf "$stage/.source.tar" -C "$stage"
+        rm -- "$stage/.source.tar"
+        verify_lock "$before" "$stage/Cargo.lock"
+        patch --batch --forward --fuzz=0 -p1 -d "$stage" <"$root/tools/goya-rugid-lock.patch"
+        verify_lock "$after" "$stage/Cargo.lock"
+        build_dir="$stage"
+    fi
+    (cd "$build_dir" && CARGO_TARGET_DIR="$deps/target-$directory" cargo build --locked --release -p "$package" --bin "$binary")
+    cleanup
+    stage=
 done <<INPUT
 $lock
 INPUT

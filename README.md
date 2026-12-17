@@ -8,7 +8,7 @@ A Linux editing preview built around [VVF](https://github.com/elci-group/vvf). I
 
 ## Run it
 
-On Linux, install Git, Rust, Python 3.12, FFmpeg and FFprobe. From this checkout:
+On Linux, install Git, Rust, Python 3.12, FFmpeg, FFprobe, and GNU patch. From this checkout:
 
 ```sh
 sh tools/build-deps.sh

@@ -3,7 +3,11 @@
     "url": "https://github.com/elci-group/goya.git",
     "rev": "014a65ebbf3a99fb438141a2ee123cb99b5b6042",
     "package": "goya-studio",
-    "binary": "goya-studio"
+    "binary": "goya-studio",
+    "lock_patch": {
+      "before_sha256": "f8373454e63b506cbb2ef2dd81908227fba9e6b129d9d64cbab7559861f4c163",
+      "after_sha256": "c386f9f8616d3d2639f268cdb201c1915f63197e304e5ff303698a2fb60b8aa8"
+    }
   },
   "vvf": {
     "url": "https://github.com/elci-group/vvf.git",
