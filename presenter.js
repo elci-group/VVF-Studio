@@ -432,43 +432,45 @@ async function requestMonitor(){
  if(!m)return;
  m.classList.add("monitor");m.setAttribute("aria-label","Program monitor");
  if(movie&&movieRevision===state.revision&&movie.parentNode===m)return;
- const tag=state.revision+":"+tick;
+ const revision=state.revision,frame=tick,tag=revision+":"+frame;
  if(tag===lastPreview)return;
  lastPreview=tag;
- if(!state.frames||tick===state.frames){
-   browserRun++;m.replaceChildren();m.removeAttribute("aria-busy");
+ const run=++browserRun;
+ const isCurrent=()=>run===browserRun&&$("monitor_surface")===m&&
+    state.revision===revision&&tick===frame;
+ // Once the requested position changes, superseded pixels are not Program output.
+ if(previewURL){URL.revokeObjectURL(previewURL);previewURL=null;}
+ if(!state.frames||frame===state.frames){
+   m.replaceChildren();m.removeAttribute("aria-busy");
    const blank=document.createElement("span");blank.textContent=state.frames?"End of sequence":"Append media to see the program frame.";m.append(blank);return;
  }
- const run=++browserRun;
-
- const previous=m.querySelector("img");
  const loading=document.createElement("span");
  loading.className="frame-loading";
- loading.textContent="Reading frame "+tick+"…";
- m.querySelector(".frame-loading")?.remove();
- if(previous) m.append(loading); else m.replaceChildren(loading);
-
-
+ loading.textContent="Reading frame "+frame+"…";
+ m.replaceChildren(loading);
  m.setAttribute("aria-busy","true");
  try{
-   const r=await fetch("/frame?revision="+state.revision+"&tick="+tick);
+   const r=await fetch("/frame?revision="+revision+"&tick="+frame);
    if(!r.ok)throw Error((await r.json()).error);
    const blob=await r.blob();
-   if(run!==browserRun||$("monitor_surface")!==m)return;
-   const next=URL.createObjectURL(blob), im=document.createElement("img");
-   im.alt="Program frame "+tick;im.src=next;
+   if(!isCurrent())return;
+   const next=URL.createObjectURL(blob),im=document.createElement("img");
+   im.alt="Program frame "+frame;
+   im.dataset.previewRevision=revision;im.dataset.previewFrame=frame;
+   im.src=next;
    try{await im.decode();}catch(e){URL.revokeObjectURL(next);throw e;}
-   if(run!==browserRun||$("monitor_surface")!==m){URL.revokeObjectURL(next);return;}
+   if(!isCurrent()){URL.revokeObjectURL(next);return;}
    m.replaceChildren(im);
-   if(previewURL)URL.revokeObjectURL(previewURL);
    previewURL=next;
  }catch(e){
-   if(run!==browserRun||$("monitor_surface")!==m)return;
+   if(!isCurrent())return;
    if(playing)pause();
-   m.replaceChildren();const blank=document.createElement("span");blank.textContent=e.message;m.append(blank);
-   if(e.message.includes("busy"))lastPreview="";
+   const blank=document.createElement("span");blank.setAttribute("role","status");blank.textContent=e.message;
+   m.replaceChildren(blank);
+   // A failed attempt is not a displayed frame. Let an explicit reseek retry it.
+   lastPreview="";
  }finally{
-   if(run===browserRun)m.removeAttribute("aria-busy");
+   if(isCurrent())m.removeAttribute("aria-busy");
  }
 }
 async function renderSource(a,ss){

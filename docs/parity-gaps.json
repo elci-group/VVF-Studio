@@ -51,8 +51,8 @@
     "benchmark": "Both",
     "capability": "Actual Goya workflow state and bounded renderer handoff",
     "acceptance": "Compare command and UI outcomes on the same revision; restart, seek and cancel under pressure, with no stale frame shown as current.",
-    "status": "open",
-    "evidence": null,
+    "status": "partial",
+    "evidence": "docs/program-preview-revision.md",
     "owner": "Goya integration"
   },
   {
