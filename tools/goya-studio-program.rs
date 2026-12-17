@@ -1,5 +1,7 @@
 // Bounded, read-only native Program snapshot. No decoder or browser here.
-use super::{read_scene_source, Path, SceneProject, Viewport};
+use super::{read_scene_source, BTreeMap, Path, SceneProject, Viewport};
+use goya_executable::D1Value;
+use goya_lang::{InteractionExpr, InteractionValue};
 use goya_layout::Rect;
 use goya_runtime::Primitive;
 use goya_wayland::{GoyaWindow, KeySpecial, PixelRect, PlatformEvent, RgbaLayer};
@@ -47,18 +49,21 @@ fn draw(
     shot: Option<&Picture>,
     status: &str,
     review: bool,
-) -> Result<(), String> {
+    edit: bool,
+) -> Result<Option<Rect>, String> {
     let (w, h) = win.size();
     if w > 4096 || h > 2160 { return Err("native Program viewport exceeds the display budget".into()); }
     let view = Viewport::new(f64::from(w), f64::from(h)).map_err(|e| e.to_string())?;
     let project = SceneProject::from_source(source.to_owned(), view).map_err(|e| e.to_string())?;
     let frame = project.frame();
-    if frame.nodes.len() != (if review { 5 } else { 4 }) || !project.scene().interactions.is_empty()
-        || frame.nodes.iter().any(|node| node.is_button || node.is_input)
+    if frame.nodes.len() != (if edit { 6 } else if review { 5 } else { 4 })
+        || (!edit && !project.scene().interactions.is_empty())
+        || frame.nodes.iter().any(|node| node.is_input || (node.is_button && (!edit || node.name != "program_split")))
     {
         return Err("expected a read-only Program GScene".into());
     }
     let mut pane = None;
+    let mut split = None;
     let (mut primitives, mut fills, mut fgs) = (Vec::new(), Vec::new(), Vec::new());
     for n in &frame.nodes {
         let r = n.rect;
@@ -68,6 +73,10 @@ fn draw(
             "program_title" => Primitive::Text(rect, n.text.clone().ok_or("missing Program title")?),
             "program_status" => Primitive::Text(rect, status.to_owned()),
             "program_keys" if review => Primitive::Text(rect, n.text.clone().ok_or("missing Program key legend")?),
+            "program_split" if edit && n.is_button => {
+                split = Some(rect);
+                Primitive::Button(rect, n.text.clone().ok_or("missing Program split label")?)
+            }
             "program_picture" => {
                 let x = (r.x + 999) / 1000;
                 let y = (r.y + 999) / 1000;
@@ -89,7 +98,7 @@ fn draw(
             _ => return Err("unexpected native Program element".into()),
         };
         primitives.push(item);
-        fills.push(n.fill);
+        fills.push(if n.name == "program_split" && shot.is_none() { Some(0x26303c) } else { n.fill });
         fgs.push(Some(0xe6eff9));
     }
     let pane = pane.ok_or("missing Program picture pane")?;
@@ -100,7 +109,8 @@ fn draw(
         rgba: &shot.rgba, clip: Some(pane),
     });
     win.present_composited(&primitives, &fills, &fgs, [230, 239, 249], [14, 20, 28], 3, layer)
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    Ok(if shot.is_some() { split } else { None })
 }
 
 pub fn present(args: &[String]) -> Result<(), String> {
@@ -127,7 +137,7 @@ pub fn present(args: &[String]) -> Result<(), String> {
         win.poll();
         let size = win.size();
         if size != previous_size || (frames != 0 && shown < frames) {
-            draw(&mut win, &source, Some(&shot), &status, false)?;
+            draw(&mut win, &source, Some(&shot), &status, false, false)?;
             if win.frame_committed() {
                 if shown == 0 {
                     println!("studio-program: committed revision {} frame {} ({}x{} RGBA8)",
@@ -150,6 +160,41 @@ pub fn present(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+fn verify_split_scene(source: &str) -> Result<(), String> {
+    let viewport = Viewport::new(f64::from(WINDOW.0), f64::from(WINDOW.1)).map_err(|e| e.to_string())?;
+    let project = SceneProject::from_source(source.to_owned(), viewport).map_err(|e| e.to_string())?;
+    let scene = project.scene();
+    let [binding] = scene.interactions.as_slice() else {
+        return Err("expected one native split binding".into());
+    };
+    let [assignment] = binding.assignments.as_slice() else {
+        return Err("expected one native split assignment".into());
+    };
+    if binding.trigger_button != "program_split" || assignment.key != "command"
+        || !binding.inputs.is_empty() || !binding.state_reads.is_empty()
+        || !matches!(&assignment.value, InteractionExpr::Literal(InteractionValue::Text(_)))
+        || !project.compile_interactions().map_err(|e| e.to_string())?.d2().is_empty()
+    {
+        return Err("native split cannot request additional host effects".into());
+    }
+    let mut app = goya_sdk::D1Application::new(
+        scene, BTreeMap::from([("command".to_owned(), D1Value::Text(String::new()))]),
+    ).map_err(|e| e.to_string())?;
+    app.dispatch(binding.authored_id.as_ref().ok_or("missing edit binding ID")?, BTreeMap::new())
+        .map_err(|e| e.to_string())?;
+    if !matches!(app.values().get("command"), Some(D1Value::Text(value)) if value == "split_base") {
+        return Err("native Program may only request split_base".into());
+    }
+    Ok(())
+}
+
+fn inside(rect: &Rect, x: f64, y: f64) -> bool {
+    let x = x * 1000.0;
+    let y = y * 1000.0;
+    x >= rect.x as f64 && y >= rect.y as f64
+        && x < (rect.x + rect.width) as f64 && y < (rect.y + rect.height) as f64
+}
+
 /// A revision-pinned review: the host decodes, this window only runs input
 /// and accepts replies for its current request.
 pub fn review(args: &[String]) -> Result<(), String> {
@@ -158,16 +203,19 @@ pub fn review(args: &[String]) -> Result<(), String> {
     };
     let as_index = |s: &str| s.parse::<u64>().ok().filter(|x| *x < (1 << 63))
         .ok_or("invalid Program review index");
-    let (revision, mut tick, end) = (as_index(revision)?, as_index(first)?, as_index(end)?);
-    let smoke = match mode.as_str() {
-        "test-step" => true,
-        "interactive" => false,
+    let (mut revision, mut tick, end) = (as_index(revision)?, as_index(first)?, as_index(end)?);
+    let (smoke, edit) = match mode.as_str() {
+        "test-step" => (true, false),
+        "test-edit" => (true, true),
+        "edit" => (false, true),
+        "interactive" => (false, false),
         _ => return Err("invalid Program review mode".into()),
     };
-    if tick >= end || (smoke && tick + 1 >= end) {
+    if tick >= end || (smoke && !edit && tick + 1 >= end) {
         return Err("invalid Program review range".into());
     }
     let source = read_scene_source(Path::new(file))?;
+    if edit { verify_split_scene(&source)?; }
     let mut win = GoyaWindow::create("VVF Studio | Program review", WINDOW.0, WINDOW.1)
         .map_err(|e| format!("native Wayland display unavailable: {e}"))?;
     let (send, replies) = std::sync::mpsc::sync_channel(1);
@@ -194,36 +242,54 @@ pub fn review(args: &[String]) -> Result<(), String> {
     let mut last_size = (0,0);
     let mut last_report = 0;
     let mut did_smoke_step = false;
+    let mut pending_split = false;
+    let mut split_notice = "";
+    let mut split_button = None;
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
     while !win.close_requested() {
         win.pump(1);
         let mut dest = tick;
+        let mut activate = false;
         for event in win.poll() {
             match event {
                 PlatformEvent::KeySpecial(KeySpecial::Escape) => return Ok(()),
-                PlatformEvent::KeySpecial(KeySpecial::ArrowRight) => dest = (dest + 1).min(end - 1),
-                PlatformEvent::KeySpecial(KeySpecial::ArrowLeft) => dest = dest.saturating_sub(1),
+                PlatformEvent::KeySpecial(KeySpecial::ArrowRight) if !pending_split => dest = (dest + 1).min(end - 1),
+                PlatformEvent::KeySpecial(KeySpecial::ArrowLeft) if !pending_split => dest = dest.saturating_sub(1),
+                PlatformEvent::PointerPress(x, y) if edit && last_size == win.size()
+                    && split_button.as_ref().is_some_and(|button| inside(button, x, y)) => {
+                    activate = true;
+                },
                 _ => {}
             }
         }
         if smoke && last_report == 1 && !did_smoke_step {
             // Exercise the same state transition as the Right key. This is a
             // compositor smoke test, not an injected hardware key event.
-            dest = tick + 1;
+            if edit { activate = true; } else { dest = tick + 1; }
             did_smoke_step = true;
         }
-        if dest != tick {
+        let split = activate && !pending_split && dest == tick && picture.is_some() && last_report == serial;
+        if dest != tick || split {
             serial = serial.checked_add(1).filter(|x| *x < (1 << 63)).ok_or("Program request overflow")?;
             tick = dest;
+            pending_split = split;
+            split_notice = "";
             picture = None;
             unavailable = false;
             dirty = true;
-            println!("studio-review request {serial} {tick}");
+            let request = if split { "split" } else { "request" };
+            println!("studio-review {request} {serial} {tick}");
             io::stdout().flush().map_err(|e| e.to_string())?;
         }
         match replies.try_recv() {
             Ok(Ok((token, value))) => {
-                if token == serial && value.revision == revision && value.tick == tick {
+                if token == serial && value.tick == tick
+                    && (value.revision == revision || (pending_split && value.revision == revision + 1)) {
+                    if pending_split {
+                        split_notice = if value.revision == revision { "Split rejected" } else { "Split saved" };
+                        revision = value.revision;
+                        pending_split = false;
+                    }
                     unavailable = value.rgba.is_empty();
                     picture = (!unavailable).then_some(value);
                     dirty = true;
@@ -236,8 +302,8 @@ pub fn review(args: &[String]) -> Result<(), String> {
         let size = win.size();
         if dirty || size != last_size {
             let state = if picture.is_some() {"Frame"} else if unavailable {"Unavailable"} else {"Loading"};
-            let status = format!("Revision {revision}   |   {state} {tick}");
-            draw(&mut win, &source, picture.as_ref(), &status, true)?;
+            let status = format!("Revision {revision}   |   {state} {tick}   {split_notice}");
+            split_button = draw(&mut win, &source, picture.as_ref(), &status, true, edit)?;
             if win.frame_committed() {
                 dirty = false;
                 last_size = size;

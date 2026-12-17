@@ -99,6 +99,43 @@ class NativeProgram(unittest.TestCase):
         self.assertFalse(q.wanted(10))
         self.assertIsNone(q.take())
 
+    def test_split_base_preserves_project_picture_and_refuses_stale_boundary_or_layer(self):
+        from native_program_review import split_base
+        with tempfile.TemporaryDirectory() as d:
+            project, _, _, _ = create_fixture(Path(d))
+            try:
+                before = [snapshot(project, 2, tick)[2] for tick in range(3)]
+                for revision, tick, message in ((1, 2, "stale"), (2, 0, "boundary"), (2, 1, "Upper")):
+                    with self.assertRaisesRegex(StudioError, message):
+                        split_base(project, revision, tick, f"reject-{revision}-{tick}")
+                    self.assertEqual(project.state()["revision"], 2)
+                self.assertEqual(split_base(project, 2, 2, "native-fixture"), 3)
+                graph = project.state()["graph"]
+                self.assertEqual([(c["in"],c["out"]) for c in graph["clips"]], [(0,2),(2,3)])
+                self.assertEqual(len(graph["layers"]), 1)
+                self.assertEqual(before, [snapshot(project, 3, tick)[2] for tick in range(3)])
+                project.command({"op":"undo"}, 3, "undo-native-fixture")
+                self.assertEqual([(c["in"],c["out"]) for c in project.state()["graph"]["clips"]], [(0,3)])
+            finally:
+                project.close()
+
+    def test_split_scene_admits_only_the_compiled_split_command(self):
+        goya = os.environ["GOYA_STUDIO_BIN"]
+        scene = ROOT / "scenes/native-program-edit.gscene"
+        env = {**os.environ, "XDG_RUNTIME_DIR":"/not-a-display", "WAYLAND_DISPLAY":"no-socket"}
+        env.pop("WAYLAND_SOCKET", None)
+        command = [goya, "studio-program-review", str(scene), "2", "1", "3", "edit"]
+        run = subprocess.run(command, env=env, capture_output=True, timeout=6)
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn(b"native Wayland display unavailable", run.stderr)
+        with tempfile.TemporaryDirectory() as d:
+            wrong = Path(d) / "invalid.gscene"
+            wrong.write_text(scene.read_text().replace('"split_base"', '"delete"'))
+            command[2] = str(wrong)
+            run = subprocess.run(command, env=env, capture_output=True, timeout=6)
+            self.assertNotEqual(run.returncode, 0)
+            self.assertIn(b"native Program may only request split_base", run.stderr)
+
     def test_renderer_rejects_malformed_packets_before_display(self):
         goya = os.environ["GOYA_STUDIO_BIN"]
         command = [goya, "studio-program", str(SCENE), "1"]

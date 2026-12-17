@@ -55,6 +55,7 @@ def main(argv=None):
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument("--native-program", type=int, metavar="FRAME")
     mode.add_argument("--native-review", type=int, metavar="FIRST_FRAME")
+    mode.add_argument("--native-edit", type=int, metavar="FIRST_FRAME")
     p.add_argument("--test-review-step", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--revision", type=int, help="Require this existing project revision")
     p.add_argument("--goya", type=Path, required=True)
@@ -63,23 +64,24 @@ def main(argv=None):
                    help="Close after this many presented frames (0: wait for close)")
     args = p.parse_args(argv)
     require(0 <= args.native_frames <= 600, "Invalid native presentation frame budget")
-    require(not args.test_review_step or args.native_review is not None,
+    first = args.native_review if args.native_edit is None else args.native_edit
+    require(not args.test_review_step or first is not None,
             "Review test mode requires native review")
     project = Project(args.project, vvf=args.codec)
     try:
         state = project.state()
         revision = state["revision"] if args.revision is None else args.revision
-        if args.native_review is not None:
+        if first is not None:
             require(revision == state["revision"], "stale Program revision")
             end = project.validate(state["graph"])[1]
         else:
             w, h, sample = snapshot(project, revision, args.native_program)
     finally:
         project.close()
-    if args.native_review is not None:
+    if first is not None:
         from native_program_review import run
-        return run(args.project, revision, args.native_review, end, goya=args.goya, codec=args.codec,
-                   smoke=args.test_review_step)
+        return run(args.project, revision, first, end, goya=args.goya, codec=args.codec,
+                   smoke=args.test_review_step, edit=args.native_edit is not None)
     with subprocess.Popen([str(args.goya.resolve()), "studio-program", str(SCENE), str(args.native_frames)],
                           stdin=subprocess.PIPE) as child:
         try:

@@ -14,7 +14,7 @@ if [ ! -x "$goya" ] || [ ! -x "$codec" ]; then
 fi
 for arg do
     case "$arg" in
-        --native-program|--native-program=*|--native-review|--native-review=*)
+        --native-program|--native-program=*|--native-review|--native-review=*|--native-edit|--native-edit=*)
             exec python3 "$root/native_program.py" --goya "$goya" --codec "$codec" "$@" ;;
     esac
 done

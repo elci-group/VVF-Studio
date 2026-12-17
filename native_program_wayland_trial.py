@@ -40,7 +40,24 @@ def main():
             raise RuntimeError(f"native review failed:\n{review.stdout}\n{review.stderr}")
         assert re.findall(r"committed revision 2 frame (\d+)", review.stdout) == ["0", "1"], review.stdout
         assert len(re.findall(r"wl_surface[#@]\d+\.attach\(wl_buffer[#@]", review.stderr)) >= 2
-    print("PASS: Wayland received a pinned Program still and two stepped review frames; stale start refused.")
+        edit = subprocess.run(
+            ["sh", str(ROOT/"run-local.sh"), str(home/"edit"), "--native-edit", "2",
+             "--revision", "2", "--test-review-step"],
+            env=env, capture_output=True, text=True, timeout=50,
+        )
+        if edit.returncode:
+            raise RuntimeError(f"native edit failed:\n{edit.stdout}\n{edit.stderr}")
+        assert re.findall(r"committed revision (\d+) frame (\d+)", edit.stdout) == [("2", "2"), ("3", "2")], edit.stdout
+        assert len(re.findall(r"wl_surface[#@]\d+\.attach\(wl_buffer[#@]", edit.stderr)) >= 2
+        from studio import Project
+        exact = Project(home/"edit", vvf=vvf)
+        try:
+            state = exact.state()
+            assert state["revision"] == 3
+            assert [(c["in"], c["out"]) for c in state["graph"]["clips"]] == [(0,2),(2,3)]
+        finally:
+            exact.close()
+    print("PASS: Wayland received a pinned still, two stepped review frames, and the post-split frame at a new revision.")
 
 
 if __name__ == "__main__":

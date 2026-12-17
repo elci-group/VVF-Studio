@@ -197,3 +197,20 @@ new revision. The hosted test uses the real Wayland path and triggers one
 synthetic step through the same seek state transition; it does not pretend
 to inject a physical keypress. It requires compositor buffer attachments
 and committed frame reports for both frame 0 and frame 1.
+
+### First native timeline edit: split at playhead
+
+Explicit edit mode adds one GScene button with a D1 binding to the host's
+split capability. It is disabled until the current picture has committed.
+The pinned journal revision must still be current, and the playhead must
+be strictly inside a base clip with no higher video layer covering it.
+Split changes structure only: duration, pixels, upper layers and delivery
+remain unchanged. Stale/ambiguous/boundary requests must write nothing.
+
+Use `sh run-local.sh /path/to/project --native-edit 12 --revision 4` and
+press **Split base clip** after the image appears. The monitor stays on the
+same frame while the revision increases. The GScene D1 binding is checked
+before the window opens. The hosted trial dispatches the same split
+transition as the button, then checks the new SQLite revision and ranges.
+The native edit window does not yet expose Undo; the edit is undoable
+through the existing journal and editor. Reopen to follow a peer edit.
