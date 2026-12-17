@@ -191,11 +191,15 @@ class Workspace:
                 a["audio"]=audio_path(p,a["id"]) is not None
             undo=state["cursor"]>0
             redo=p.db.execute("SELECT 1 FROM states WHERE pos>?",(state["cursor"],)).fetchone() is not None
+            from studio_schema import MARKER_GRAPH
+            from studio_marker_metadata import marker_digest
+            marker_list=state["graph"].get("markers", [])
+            timeline_markers={"before_sha256":marker_digest(marker_list)} if p.schema_version==MARKER_GRAPH else None
             jobs=[dict(j) for j in self.jobs.values()]
             p.db.execute("COMMIT")
             return {**state,"frames":total,"format":fmt,"assets":assets,"undo":undo,"redo":redo,
                     "project":self.root.name,"jobs":jobs,"recent":list(self.recent),
-                    "codec":self.codec is not None,"ingesting":self.ingesting,
+                    "codec":self.codec is not None,"ingesting":self.ingesting,"timeline_markers":timeline_markers,
                     "gbr_preview":{"enabled":self.gbr_enabled,"hits":self.gbr_hits,
                                    "native_fallbacks":self.gbr_fallbacks,
                                    "last_prepare":self.gbr_result if self.gbr_result
@@ -204,11 +208,17 @@ class Workspace:
                     else None,"proxy_running":self.proxy_running,
                     "source_proxy":self.source_proxy_session.snapshot()}
 
-    def edit(self, body):
+    def edit_markers(self, body):
+        command=body.get("command")
+        require(isinstance(command,dict) and command.get("op")=="set-markers",
+                "Marker route only accepts marker edits")
+        return self.edit(body, marker_only=True)
+
+    def edit(self, body, *, marker_only=False):
         require(set(body)=={"command","revision","id"}, "Unsupported command envelope")
         cmd=body["command"]
         require(isinstance(cmd,dict) and isinstance(cmd.get("op"),str)
-                and cmd["op"] in MUTATIONS,"Unsupported operation")
+                and cmd["op"] in ({"set-markers"} if marker_only else MUTATIONS),"Unsupported operation")
         with self.lock, self.project() as p:
             receipt=p.command(cmd,body["revision"],body["id"])
             if not receipt["replayed"]:
@@ -504,9 +514,9 @@ def make_server(work, collection, port, *, recovery_only=False):
         def setup(self):
             super().setup()
             self.connection.settimeout(35)
-        def read_json(self):
+        def read_json(self, limit=16*1024):
             length=int(self.headers.get("Content-Length",0))
-            require(0<length<=16*1024 and self.headers.get("Content-Type","").split(";")[0]=="application/json","Invalid JSON request")
+            require(0<length<=limit and self.headers.get("Content-Type","").split(";")[0]=="application/json","Invalid JSON request")
             v=json.loads(self.rfile.read(length))
             require(isinstance(v,dict),"Expected a JSON object")
             return v
@@ -664,6 +674,9 @@ def make_server(work, collection, port, *, recovery_only=False):
                     except (OSError, sqlite3.Error) as error:
                         raise StudioError("Saved collection change failed. Check free disk space and file permissions.") from error
                     self.reply(200, result)
+                elif self.path=="/markers-edit":
+                    # A 512-entry snapshot can exceed the normal edit message cap.
+                    self.reply(200,work.edit_markers(self.read_json(384*1024)))
                 elif self.path=="/edit": self.reply(200,work.edit(self.read_json()))
                 elif self.path=="/gbr-preview":
                     self.reply(200,work.prepare_gbr(self.read_json()))

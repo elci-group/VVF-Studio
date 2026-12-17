@@ -12,6 +12,7 @@
     @cell active_section { position: (593, 55, 0); extent: (124, 4, 0); fill: #54E2C0 }
     @button nav_deliver { position: (723, 9, 0); extent: (124, 41, 0); fill: #10161F; text: "Deliver"; text-size: 15 }
     @button nav_operations { position: (853, 9, 0); extent: (124, 41, 0); fill: #10161F; text: "Operations"; text-size: 15 }
+    @button timeline_markers { position: (989, 9, 0); extent: (130, 41, 0); fill: #233143; text: "Markers"; text-size: 14 }
     @cell edition_tag { position: (1134, 10, 0); extent: (153, 40, 0); fill: #9FAEC1; text: "LOCAL WORKSPACE"; text-size: 12 }
     @cell revision_separator { position: (1284, 18, 0); extent: (1, 24, 0); fill: #2B3544 }
     @cell revision { position: (1302, 9, 0); extent: (124, 42, 0); fill: #EFF4FA; text: "No revision"; text-size: 14 }

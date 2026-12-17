@@ -78,6 +78,10 @@ function build(){
       if(n.fill==="#54e2c0"||n.fill==="#54E2C0")e.style.color="#071b1d";
       if(n.id.startsWith("nav_")&&n.id.slice(4)===view)e.setAttribute("aria-current","page");
       if(n.id==="keyboard_help"||n.id==="slip_edit"||n.id==="slide_edit")e.setAttribute("aria-haspopup","dialog");
+      if(n.id==="timeline_markers"){
+        e.setAttribute("aria-haspopup","dialog");
+        e.hidden=!state.timeline_markers;
+      }
       if(n.id==="snap_toggle"){
         e.setAttribute("aria-label","Snap to edit points");
         e.title="Snap to nearby edit points while scrubbing. Hold Shift to bypass.";
@@ -696,6 +700,12 @@ function draw(){
  if(view==="edit")nodeText("clip_title",layer?"Selected layer":"Base clip");
  $("snap_toggle")?.setAttribute("aria-pressed",timelineSnap);
  $("source_proxy_toggle")?.setAttribute("aria-pressed",sourceProxySelected(a));
+ const markerControl=$("timeline_markers");
+ if(markerControl){
+   markerControl.hidden=!state.timeline_markers;
+   markerControl.disabled=pending||!state.timeline_markers;
+   markerControl.textContent=state.timeline_markers?"Markers ("+(state.graph.markers?.length||0)+")":"Markers";
+ }
  const receipt=$("export_receipt");
  if(receipt&&!$("download_export")){
    const completed=state.jobs.filter(x=>x.status==="verified").slice(-3).reverse();
@@ -808,6 +818,13 @@ async function act(id, payload){
  }
  if(id==="keyboard_help"){
    if(!$("keyboard_dialog").open)$("keyboard_dialog").showModal();
+   return;
+ }
+ if(id==="timeline_markers"){
+   if(!pending&&state.timeline_markers&&!$("marker_dialog").open){
+     pause();draw();$("marker_label").value="";fillMarkerDialog();
+     $("marker_dialog").showModal();
+   }
    return;
  }
  if(id==="snap_toggle"){
@@ -1031,8 +1048,89 @@ $("slip_dialog").addEventListener("close",()=>{
    void act("slip_apply",{...draft,delta});
  else $(draft?.kind==="slide"?"slide_edit":"slip_edit")?.focus({preventScroll:true});
 });
+// Only this modal handles marker changes; no editing shortcut leaks through it.
+let markerDraft=null,markerBusy=false;
+function fillMarkerDialog(message=""){
+ const draft=state.timeline_markers?{revision:state.revision,digest:state.timeline_markers.before_sha256,
+   frame:tick,frames:state.frames,rows:state.graph.markers||[]}:null;
+ markerDraft=draft;
+ const list=$("marker_list");
+ list.replaceChildren();
+ for(const marker of draft?.rows||[]){
+   const li=document.createElement("li"), go=document.createElement("button"), remove=document.createElement("button");
+   go.type=remove.type="button";
+   go.textContent=marker.label+" · F"+marker.frame;
+   go.title="Go to Program frame "+marker.frame;
+   remove.textContent="Remove";
+   remove.setAttribute("aria-label","Remove "+marker.label+" at frame "+marker.frame);
+   go.addEventListener("click",async()=>{
+     if(markerBusy)return;
+     markerBusy=true;
+     // A second tab may have removed or changed the marker.
+     try{
+       await refresh();
+       if(view!=="edit"||!$("marker_dialog").open)return;
+       const current=state.graph.markers?.find(x=>x.id===marker.id);
+       if(!current){fillMarkerDialog("This marker was removed. List refreshed.");$("marker_label").focus();return;}
+       tick=clamp(current.frame);selectAt(tick);$("marker_dialog").close();
+       tell("At Program frame "+tick+" · "+current.label);draw();
+     }catch(e){nodeText("marker_status",e.message);}
+     finally{markerBusy=false;}
+   });
+   remove.addEventListener("click",()=>void saveMarkerList(draft,draft.rows.filter(x=>x.id!==marker.id)));
+   li.append(go,remove); list.append(li);
+ }
+ const canAdd=draft&&draft.frame<draft.frames&&draft.rows.length<512;
+ $("marker_add").disabled=!canAdd;
+ $("marker_label").disabled=!canAdd;
+ if(canAdd)$("marker_add").textContent="Add at frame "+draft.frame;
+ else $("marker_add").textContent="Add marker";
+ nodeText("marker_status",message||(!draft?"Markers are not available in this project.":
+   draft.rows.length===512?"Marker limit reached. Remove an existing marker to add another.":
+   draft.frame>=draft.frames?"Seek to a picture frame to add a marker.":draft.rows.length?
+   draft.rows.length+(draft.rows.length===1?" marker":" markers")+" · Program frame "+draft.frame:"No markers · Program frame "+draft.frame));
+}
+async function saveMarkerList(draft,rows){
+ if(markerBusy||!draft||draft!==markerDraft||!$("marker_dialog").open)return;
+ markerBusy=true;
+ const modal=$("marker_dialog");
+ modal.querySelectorAll("button,input").forEach(e=>e.disabled=true);
+ try{
+   const committed=await post("/markers-edit",{command:{op:"set-markers",before_sha256:draft.digest,markers:rows},
+      revision:draft.revision,id:idempotency()});
+   await refresh();
+   modal.close();
+   tell("Markers saved · revision "+committed.revision+".");
+ }catch(e){
+   let message=e.message;
+   if(message.includes("stale")){
+     try{await refresh();message="Project changed; no marker edit was applied. Review the refreshed list and try again.";}
+     catch(err){message+=" "+err.message;}
+   }
+   if(modal.open)fillMarkerDialog(message);
+ }finally{
+   markerBusy=false;
+   modal.querySelectorAll(".modal-actions button").forEach(e=>e.disabled=false);
+   draw();
+   if(modal.open)($("marker_label").disabled?modal.querySelector(".modal-actions button"):$("marker_label")).focus();
+ }
+}
+$("marker_form").addEventListener("submit",event=>{
+ event.preventDefault();
+ const label=$("marker_label").value.trim();
+ if(!label||/[\p{C}]/u.test(label)||new TextEncoder().encode(label).length>256){
+   nodeText("marker_status","Enter a plain-text label of at most 256 UTF-8 bytes.");return;
+ }
+ const draft=markerDraft;
+ if(!draft||draft.frame>=draft.frames||draft.rows.length>=512)return;
+ const rows=[...draft.rows,{id:idempotency(),frame:draft.frame,label,kind:"comment"}];
+ rows.sort((a,b)=>a.frame-b.frame||(a.id<b.id?-1:a.id>b.id?1:0));
+ void saveMarkerList(draft,rows);
+});
+$("marker_dialog").addEventListener("cancel",event=>{if(markerBusy)event.preventDefault();});
+$("marker_dialog").addEventListener("close",()=>{$("timeline_markers")?.focus({preventScroll:true});});
 document.addEventListener("keydown",event=>{
- if(event.defaultPrevented||event.isComposing||view!=="edit"||$("import_dialog").open||$("keyboard_dialog").open||$("slip_dialog").open)return;
+ if(event.defaultPrevented||event.isComposing||view!=="edit"||$("import_dialog").open||$("keyboard_dialog").open||$("slip_dialog").open||$("marker_dialog").open)return;
  const target=event.target;
  if(target instanceof Element&&(target.closest("input,textarea,select")||target.isContentEditable))return;
  const inSource=target instanceof Element&&!!target.closest("#source_monitor_surface");

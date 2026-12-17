@@ -75,3 +75,24 @@ python studio.py ./new-marked-project edit \
 ```
 
 Run `VVF_STUDIO_TEST_VVF=/path/to/vvf python -m unittest discover -s tests -p test_native_timeline_markers.py -v`.
+
+### Edit workspace opt-in
+
+Open an already-created V3 project in the normal Goya Studio host and go to
+**Edit → Markers**. The modal lists Program markers by frame and ID. Select a
+marker label to seek to its current frame; no edit or history entry is written
+by seeking. To add a comment marker, position the Program playhead on a picture
+frame, open the dialog, enter a label, and choose **Add at frame …**. Remove
+edits apply only to the explicitly selected marker. Both changes use the same
+project Undo/Redo as a cut. The ordinary V1/V2 UI does not show the button,
+and the end-of-timeline cursor cannot accept a new marker.
+
+A dedicated authenticated request uses a 384 KiB cap to fit a legal full marker
+list even with JSON escaping, without raising the ordinary edit endpoint's cap.
+The native handler compares both revision and canonical list digest; stale
+edits are refused and the refreshed list is shown without automatically
+replaying the requested change. Markers are rendered as text and hold no
+script, links or external requests. No native creation/migration UI, marker
+types beyond comments when adding, on-ruler icons, marker metadata export,
+or clip-relative marker behavior is implied. Test with
+`GOYA_STUDIO_BIN=… VVF_STUDIO_TEST_VVF=… CHROMIUM=… python timeline_markers_browser_trial.py`.
