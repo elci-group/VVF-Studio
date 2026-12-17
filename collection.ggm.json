@@ -54,7 +54,8 @@
       "ops_refresh",
       "ops_recovery",
       "audit_status",
-      "audit_details"
+      "audit_details",
+      "ops_gbr_prepare"
     ]
   },
   "actions": [
@@ -93,7 +94,7 @@
     "delete_layer",
     "render",
     "ops_refresh",
-      "ops_recovery",
+    "ops_recovery",
     "download_export",
     "source_previous",
     "source_next",
@@ -105,6 +106,7 @@
     "overwrite_range",
     "preview_timeline",
     "export_mp4",
-    "export_master"
+    "export_master",
+    "ops_gbr_prepare"
   ]
 }

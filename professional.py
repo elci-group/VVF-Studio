@@ -137,7 +137,7 @@ def png_preview(video,rgb,limit=768):
 
 
 class Workspace:
-    def __init__(self, root, codec=None):
+    def __init__(self, root, codec=None, *, gbr_preview=False):
         self.root=Path(root).resolve()
         self.codec=Codec(codec) if codec else None
         self.output=self.root/"deliverables"
@@ -147,6 +147,12 @@ class Workspace:
         self.decode_slots=threading.BoundedSemaphore(1)
         self.source_slot=threading.BoundedSemaphore(1)
         self.waveform_slot=threading.BoundedSemaphore(1)
+        self.gbr_enabled=gbr_preview
+        self.gbr_slot=threading.BoundedSemaphore(1)
+        self.gbr_proof=None
+        self.gbr_result=None
+        self.gbr_hits=0
+        self.gbr_fallbacks=0
         self.source_cache=None
         self.jobs={}
         self.recent=deque(maxlen=16)
@@ -185,6 +191,10 @@ class Workspace:
             return {**state,"frames":total,"format":fmt,"assets":assets,"undo":undo,"redo":redo,
                     "project":self.root.name,"jobs":jobs,"recent":list(self.recent),
                     "codec":self.codec is not None,"ingesting":self.ingesting,
+                    "gbr_preview":{"enabled":self.gbr_enabled,"hits":self.gbr_hits,
+                                   "native_fallbacks":self.gbr_fallbacks,
+                                   "last_prepare":self.gbr_result if self.gbr_result
+                                   and self.gbr_result["revision"]==state["revision"] else None},
                     "proxy":dict(self.proxy) if self.proxy and self.proxy["revision"]==state["revision"]
                     else None,"proxy_running":self.proxy_running}
 
@@ -196,15 +206,65 @@ class Workspace:
         with self.lock, self.project() as p:
             receipt=p.command(cmd,body["revision"],body["id"])
             if not receipt["replayed"]:
+                self.gbr_proof=None
                 self.recent.appendleft(f"r{receipt['revision']} · {cmd['op']}")
             return receipt
 
+    def prepare_gbr(self, body):
+        from dataclasses import asdict
+        from studio_gbr_preview import prepare_preview
+        from studio_playback import TimelinePlayback
+        require(self.gbr_enabled,"GBR preview is not enabled")
+        require(set(body)=={"revision","start","end"} and all(
+            type(body[k]) is int and 0 <= body[k] < 2**32 for k in body
+        ),"Invalid GBR preview request")
+        revision,start,end=(body[k] for k in ("revision","start","end"))
+        require(0 < end-start <= 32,"GBR preview range exceeds 32 frames")
+        require(self.gbr_slot.acquire(blocking=False),"GBR preview worker busy; retry")
+        try:
+            with self.project() as p:
+                state=p.state()
+                require(state["revision"]==revision,"stale revision")
+                fmt,total=p.validate(state["graph"])
+                require(fmt is not None and end<=total,"Invalid GBR preview range")
+                require((end-start)*fmt[0]*fmt[1]*3<=64*1024**2,"GBR preview pixel budget exceeded")
+                sources={span[2] for span in p.timeline_spans(state["graph"]) if span[2] is not None}
+                require(len(sources)<=8 and sum(p.asset_path(aid).stat().st_size for aid in sources)<=128*1024**2,
+                        "GBR preview source verification budget exceeded; native preview unchanged")
+                playback=TimelinePlayback(p,state)
+                proof,report=prepare_preview(playback,start,end,gbr_opt_in=True)
+                with self.lock:
+                    require(p.state()["revision"]==revision,"stale GBR preview revision")
+                    result={"revision":revision,"start":start,"end":end,**asdict(report)}
+                    self.gbr_proof=proof
+                    self.gbr_result=result
+            return result
+        finally:
+            self.gbr_slot.release()
+
     def frame(self,revision,tick):
         key=revision,tick
-        with self.lock,self.project() as p:
-            require(p.state()["revision"]==revision,"stale revision")
-            if self.cache and self.cache[0]==key:
-                return self.cache[1]
+        if self.gbr_enabled:
+            from studio_gbr_preview import try_preview_frame
+            with self.lock:
+                proof=self.gbr_proof
+            with self.project() as p:
+                require(p.state()["revision"]==revision,"stale revision")
+                preview=try_preview_frame(p,proof,tick)
+                if preview is not None:
+                    video,rgb=preview
+                    png=png_preview(video,rgb)
+                    require(p.state()["revision"]==revision,"stale revision")
+                    with self.lock:
+                        self.gbr_hits+=1
+                    return png
+            with self.lock:
+                self.gbr_fallbacks+=1
+        else:
+            with self.lock,self.project() as p:
+                require(p.state()["revision"]==revision,"stale revision")
+                if self.cache and self.cache[0]==key:
+                    return self.cache[1]
         require(self.decode_slots.acquire(blocking=False),"Preview worker busy; retry")
         try:
             with self.project() as p:
@@ -527,6 +587,8 @@ def make_server(work, collection, port, *, recovery_only=False):
                     self.reply(200,recovery.restore(self.read_json()))
                 elif recovery_only: self.reply(404,{"error":"Unknown recovery route"})
                 elif self.path=="/edit": self.reply(200,work.edit(self.read_json()))
+                elif self.path=="/gbr-preview":
+                    self.reply(200,work.prepare_gbr(self.read_json()))
                 elif self.path=="/proxy":
                     q=self.read_json()
                     require(set(q)=={"revision"},"Invalid proxy request")
@@ -569,13 +631,14 @@ def main():
     p.add_argument("--goya",required=True,help="goya-studio compiler executable")
     p.add_argument("--check",action="store_true")
     p.add_argument("--port",type=int,default=0)
+    p.add_argument("--gbr-preview",action="store_true",help="enable local verified GBR-style preview experiments")
     args=p.parse_args()
     scenes=load_collection(goya=args.goya)
     if args.check:
         print(f"Goya validated {len(scenes['nodes'])} scenes"); return
     if not args.project: p.error("project is required")
     if args.create: Project(args.project,create=True).close()
-    work=Workspace(args.project,args.codec)
+    work=Workspace(args.project,args.codec,gbr_preview=args.gbr_preview)
     s=make_server(work,scenes,args.port)
     print(f"http://127.0.0.1:{s.server_port}",flush=True)
     try: s.serve_forever()

@@ -640,6 +640,7 @@ function draw(){
  if($("play_toggle"))$("play_toggle").textContent=playing?"Pause":(state.proxy?.status==="ready"?"Play preview":"Step playback");
  if($("preview_timeline"))$("preview_timeline").textContent=state.proxy?.status==="ready"?(playing?"Pause audible preview":"Play with audio"):
        state.proxy?.status==="running"?"Building…":"Build audible preview";
+ if($("ops_gbr_prepare"))$("ops_gbr_prepare").style.visibility=state.gbr_preview?.enabled?"visible":"hidden";
  const controls={asset_previous:state.assets.length>1,asset_next:state.assets.length>1,append:!!a,
    clip_previous:state.graph.clips.length>1,clip_next:state.graph.clips.length>1,previous:tick>0,next:state.frames>0&&tick<state.frames,
    source_previous:!!a&&ss.tick>0,source_next:!!a&&ss.tick<a.video.count-1,
@@ -654,6 +655,7 @@ function draw(){
    export_master:!!state.codec&&state.frames>0&&job?.status!=="running",
    export_mp4:state.frames>0&&job?.status!=="running",
    preview_timeline:state.frames>0&&!state.proxy_running,
+   ops_gbr_prepare:!!state.gbr_preview?.enabled&&state.frames>0,
    download_export:!!job&&job.status==="verified",import_local:!state.ingesting};
  for(const [id,enabled] of Object.entries(controls))if($(id))$(id).disabled=pending||!enabled;
  drawAssets();drawTimeline();void renderSource(a,ss);return requestMonitor();
@@ -839,6 +841,17 @@ async function act(id, payload){
      }
      case "undo":case "redo":command={op:id};break;
      case "ops_refresh":await refresh();tell("Project status refreshed.");break;
+     case "ops_gbr_prepare":{
+       const start=Math.min(tick,state.frames-1), [width,height]=state.format;
+       const count=Math.max(1,Math.min(4,Math.floor(64*1024*1024/(width*height*3))));
+       pending=true;draw();
+       tell("Verifying a small preview range against native VVF. This runs once.");
+       const report=await post("/gbr-preview",{revision:state.revision,start,end:Math.min(state.frames,start+count)});
+       await refresh();
+       tell(report.admitted?"Verified reusable frames "+report.start+"–"+(report.end-1)+". Exact export is unchanged.":
+             "Native preview retained: "+report.reason+".");
+       break;
+     }
      case "ops_recovery":location.href="/recovery";break;
      case "export_mp4":case "export_master":case "render":{
        pending=true;draw();

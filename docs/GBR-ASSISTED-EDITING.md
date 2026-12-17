@@ -50,3 +50,40 @@ local decoder work; that cost must be measured, not hidden.
    practical admission red. A device rollout requires representative
    real footage, timed browser editing on a named low-performance device
    and no regression of exactness, native fallback or total memory.
+
+## Local opt-in experiment
+
+Launch your existing project explicitly with `sh run-local.sh PROJECT --gbr-preview`.
+Set the playhead in Edit, open Operations and choose **Verify reusable
+preview frames**. Studio verifies a small range once; still preview can
+then reuse exact recipes for that revision. If the range is unsuitable,
+the preview stays native. An edit invalidates the proof. Project files,
+delivery and the default launch are unchanged. The local host restricts
+preparation to at most eight visible source files and 128 MiB of
+compressed source bytes across those files, and at most 64 MiB of
+canonical RGB in the requested preview range.
+
+The browser proof below uses the real Goya workspace and a VVF file. It
+requires Chromium plus Python Playwright and Pillow. It
+compares the recipe-returned PNG pixels to the expected native samples,
+checks an unsigned request is refused, and proves an edit invalidates
+the old preview while canonical decode still delivers the right frame.
+
+```sh
+GOYA_STUDIO_BIN=/path/to/goya-studio VVF_STUDIO_TEST_VVF=/path/to/vvf \
+  CHROMIUM=/path/to/chromium python3 gbr_preview_browser_trial.py
+python3 bench_gbr_preview.py --vvf /path/to/vvf --out benchmark.json
+```
+
+[Measured one-core synthetic results](evidence/gbr-preview/single-core-synthetic.json):
+eight structured replays took **77 ms including verification**, versus
+**264 ms** native, with roughly **3.8 KB of recipe seed data** versus
+**389 KB of raw frame data** (payload only). An ordinary in-memory raster
+cache was faster at **37 ms**. Mixed content produced no hits and the
+experimental route was slower once proof work was counted. These timings
+are not results from an actual low-power client.
+
+This feature uses deterministic GBR-style recipes, not a model or the
+research Rust verifier on the live path. The audited upstream GBR-E
+contract tests passed in a separate offline dependency resolution, not
+against the exact official dependency lock, and are not an adoption gate.

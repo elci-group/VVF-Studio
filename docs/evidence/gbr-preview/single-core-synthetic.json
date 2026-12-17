@@ -1,0 +1,60 @@
+{
+  "execution": "native Studio/VVF; single process, no external model or GPU",
+  "constraint": "single CPU affinity",
+  "logical_core_affinity": [
+    0
+  ],
+  "synthetic_fixtures_only": true,
+  "trials": [
+    {
+      "fixture": "rows",
+      "frames": 9,
+      "native_input_bytes": 334,
+      "repeated_previews": 8,
+      "native_repeated_ns": 263656909,
+      "raw_cache_sample_bytes": 388800,
+      "raw_cache_build_ns": 36914114,
+      "raw_cache_reuse_ns": 4737,
+      "gbr_prepare_all_in_ns": 75666010,
+      "gbr_reuse_ns": 1530008,
+      "gbr_all_in_ns": 77196018,
+      "gbr_hits": 8,
+      "proof": {
+        "admitted": true,
+        "reason": "exact local preview recipes verified",
+        "native_bytes": 388800,
+        "compared_bytes": 388800,
+        "retained_seed_bytes": 3840,
+        "native_ns": 73420497,
+        "verify_ns": 1757151
+      },
+      "rgb_preview_exact": true,
+      "edit_graph_unchanged": true
+    },
+    {
+      "fixture": "mixed",
+      "frames": 9,
+      "native_input_bytes": 45046,
+      "repeated_previews": 8,
+      "native_repeated_ns": 565472036,
+      "raw_cache_sample_bytes": 388800,
+      "raw_cache_build_ns": 92969285,
+      "raw_cache_reuse_ns": 5729,
+      "gbr_prepare_all_in_ns": 29828510,
+      "gbr_reuse_ns": 777223544,
+      "gbr_all_in_ns": 807052054,
+      "gbr_hits": 0,
+      "proof": {
+        "admitted": false,
+        "reason": "recipe failed exact comparison",
+        "native_bytes": 86400,
+        "compared_bytes": 86400,
+        "retained_seed_bytes": 480,
+        "native_ns": 28692393,
+        "verify_ns": 14943
+      },
+      "rgb_preview_exact": true,
+      "edit_graph_unchanged": true
+    }
+  ]
+}

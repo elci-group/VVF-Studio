@@ -41,6 +41,7 @@
     @cell recovery_warning_title { position: (932, 671, 0); extent: (449, 33, 0); fill: #FFC881; text: "What undo cannot restore"; text-size: 16 }
     @cell recovery_warning { position: (932, 721, 0); extent: (459, 32, 0); fill: #BAC9D9; text: "Undo changes the edit graph only. It cannot recover"; text-size: 14 }
     @cell recovery_warning_end { position: (932, 750, 0); extent: (459, 32, 0); fill: #BAC9D9; text: "missing source files or retract an exported master."; text-size: 14 }
+    @button ops_gbr_prepare { position: (932, 793, 0); extent: (460, 33, 0); fill: #233143; text: "Verify reusable preview frames"; text-size: 13 }
     @cell statusbar { position: (0, 860, 0); extent: (1440, 40, 0); fill: #10161F }
     @cell status_rule { position: (0, 860, 0); extent: (1440, 1, 0); fill: #2B3544 }
     @cell status_label { position: (22, 863, 0); extent: (80, 34, 0); fill: #54E2C0; text: "STATUS"; text-size: 12 }
