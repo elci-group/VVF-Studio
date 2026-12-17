@@ -24,7 +24,8 @@
     @cell asset_info { position: (26, 433, 0); extent: (239, 62, 0); fill: #9FAEC1; text: "Open Library to import media."; text-size: 13 }
     @button append { position: (24, 521, 0); extent: (243, 42, 0); fill: #193C3D; text: "Append to sequence"; text-size: 14 }
     @cell monitor_pane { position: (290, 72, 0); extent: (796, 510, 0); fill: #131922 }
-    @cell source_monitor_title { position: (301, 82, 0); extent: (205, 29, 0); fill: #EFF4FA; text: "Source"; text-size: 17 }
+    @cell source_monitor_title { position: (301, 82, 0); extent: (84, 29, 0); fill: #EFF4FA; text: "Source"; text-size: 17 }
+    @button source_proxy_toggle { position: (389, 82, 0); extent: (116, 28, 0); fill: #233143; text: "Prepare proxy"; text-size: 12 }
     @cell source_playhead { position: (506, 82, 0); extent: (175, 29, 0); fill: #BAC9D9; text: "00:00:00:00"; text-size: 15; text-anchor: end }
     @cell source_monitor_surface { position: (301, 122, 0); extent: (380, 214, 0); fill: #05080D }
     @button source_previous { position: (301, 347, 0); extent: (91, 35, 0); fill: #233143; text: "Frame -"; text-size: 13 }

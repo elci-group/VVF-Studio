@@ -10,7 +10,7 @@
     const auth = document.querySelector('meta[name="studio-session"]').content;
     const availability = {present:"Picture path present", offline:"Offline picture", orphan:"Not registered"};
     let ready = false, busy = false, loadingMembers = false, generation = 0;
-    let bins = [], page = 0, cursors = [null], nextAfter = null, removing = null;
+    let bins = [], page = 0, cursors = [null], nextAfter = null, removing = null, removalFocus = null;
 
     function bin() {
         return bins.find(item => item.id === picker.value);
@@ -73,6 +73,7 @@
         remove.setAttribute("aria-label", "Remove " + title.textContent + " from bin · " + member.asset_id.slice(0,8));
         remove.addEventListener("click", () => {
             removing = {op:"remove", id:selected.id, asset_id:member.asset_id};
+            removalFocus = catalogueView.origin(remove);
             byId("bin-confirm-description").textContent =
                 "Remove " + title.textContent + " from " + selected.name + "? The source is not deleted.";
             dialog.returnValue = "";
@@ -82,7 +83,7 @@
         return row;
     }
 
-    async function loadMembers(reset = false) {
+    async function loadMembers(reset = false, focus = null) {
         if (reset) {
             page = 0;
             cursors = [null];
@@ -117,11 +118,12 @@
                 loadingMembers = false;
                 members.setAttribute("aria-busy", "false");
                 update();
+                catalogueView.restoreFocus(focus, byId("bin-members-title"));
             }
         }
     }
 
-    async function list() {
+    async function list(focus = null) {
         if (busy) return;
         busy = true;
         update();
@@ -129,18 +131,21 @@
         try {
             const data = await request("/asset-bins");
             bins = data.bins;
+            const selected = ready ? picker.value : await catalogueView.recalled("manual-bin");
             ready = true;
-            renderBins(picker.value);
+            renderBins(selected);
+            if (selected && !picker.value) catalogueView.remember("manual-bin", null);
             await loadMembers(true);
         } catch (problem) {
             error.textContent = problem.message;
         } finally {
             busy = false;
             update();
+            catalogueView.restoreFocus(focus, picker);
         }
     }
 
-    async function change(payload) {
+    async function change(payload, focus = null) {
         if (!ready || busy) return;
         busy = true;
         status.textContent = payload.op === "add" ? "Verifying the selected source…" : "";
@@ -150,6 +155,7 @@
             const data = await request("/asset-bins", payload);
             bins = data.bins;
             renderBins(data.id);
+            catalogueView.remember("manual-bin", data.id);
             await loadMembers(true);
             if (payload.op === "create") {
                 name.value = "";
@@ -166,6 +172,9 @@
         } finally {
             busy = false;
             update();
+            const fallback = payload.op === "remove" ? byId("bin-members-title") :
+                (sourcePicker.disabled ? picker : sourcePicker);
+            catalogueView.restoreFocus(focus, fallback);
         }
     }
 
@@ -176,31 +185,35 @@
     results.addEventListener("assetpage", sources);
     sources();
     picker.addEventListener("change", () => {
+        catalogueView.remember("manual-bin", picker.value);
         sourcePicker.value = "";
         status.textContent = "";
         error.textContent = "";
         loadMembers(true);
     });
     name.addEventListener("input", update);
-    byId("bin-refresh").addEventListener("click", list);
-    byId("bin-create").addEventListener("click", () => change({op:"create", name:name.value}));
-    byId("bin-add").addEventListener("click", () => {
+    byId("bin-refresh").addEventListener("click", event => list(catalogueView.origin(event.currentTarget)));
+    byId("bin-create").addEventListener("click", event => change({op:"create", name:name.value},
+        catalogueView.origin(event.currentTarget)));
+    byId("bin-add").addEventListener("click", event => {
         const selected = bin(), candidate = asset();
-        if (selected && candidate) change({op:"add", id:selected.id, asset_id:candidate.id});
+        if (selected && candidate) change({op:"add", id:selected.id, asset_id:candidate.id},
+            catalogueView.origin(event.currentTarget));
     });
     sourcePicker.addEventListener("change", update);
-    previous.addEventListener("click", () => {if (page > 0) {page--; loadMembers();}});
+    previous.addEventListener("click", () => {if (page > 0) {page--; loadMembers(false, catalogueView.origin(previous));}});
     next.addEventListener("click", () => {
         if (nextAfter !== null) {
             cursors.length = page + 1;
             cursors.push(nextAfter);
             page++;
-            loadMembers();
+            loadMembers(false, catalogueView.origin(next));
         }
     });
     dialog.addEventListener("close", () => {
-        const confirmed = removing;
-        removing = null;
-        if (confirmed && dialog.returnValue === "remove") change(confirmed);
+        const confirmed = removing, origin = removalFocus;
+        removing = removalFocus = null;
+        if (confirmed && dialog.returnValue === "remove") change(confirmed, origin);
+        else catalogueView.restoreFocus(origin, byId("bin-members-title"));
     });
 })();

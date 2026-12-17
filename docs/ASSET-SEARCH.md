@@ -72,3 +72,14 @@ Exercise the opt-in manual-bin workflow in real Chromium:
 ```sh
 GOYA_STUDIO_BIN=/path/to/goya-studio CHROMIUM=/path/to/chromium python3 manual_bins_browser_trial.py
 ```
+
+
+## Keyboard and reopen behavior
+
+Use **Jump to filters** or **Jump to results**, and navigate with Tab and Enter. Paging returns focus to the activated button when available, or to the result heading at an end. The view remembers opened saved-search and selected manual-bin IDs for the current host run and browser tab. On reload, a saved search starts at page 1. Manual bins remain closed until opened, then restore the last valid choice; ordinary typed queries and cursors are not retained.
+
+Run the real keyboard and read-only restoration trial:
+
+```sh
+GOYA_STUDIO_BIN=/path/to/goya-studio CHROMIUM=/path/to/chromium python3 catalogue_keyboard_browser_trial.py
+```

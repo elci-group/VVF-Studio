@@ -149,6 +149,8 @@ class Workspace:
         self.waveform_slot=threading.BoundedSemaphore(1)
         from studio_waveform_cache import WaveformCache
         self.waveform_cache=WaveformCache()
+        from studio_source_proxy_session import SourceProxySession
+        self.source_proxy_session=SourceProxySession(self.root,self.codec.executable if self.codec else None)
         self.gbr_enabled=gbr_preview
         self.gbr_slot=threading.BoundedSemaphore(1)
         self.gbr_proof=None
@@ -166,6 +168,7 @@ class Workspace:
         self.proxy_running=False
 
     def close(self):
+        self.source_proxy_session.close()
         if self.proxy_thread: self.proxy_thread.join()
         if self.proxy_store: self.proxy_store.cleanup()
 
@@ -198,7 +201,8 @@ class Workspace:
                                    "last_prepare":self.gbr_result if self.gbr_result
                                    and self.gbr_result["revision"]==state["revision"] else None},
                     "proxy":dict(self.proxy) if self.proxy and self.proxy["revision"]==state["revision"]
-                    else None,"proxy_running":self.proxy_running}
+                    else None,"proxy_running":self.proxy_running,
+                    "source_proxy":self.source_proxy_session.snapshot()}
 
     def edit(self, body):
         require(set(body)=={"command","revision","id"}, "Unsupported command envelope")
@@ -308,6 +312,17 @@ class Workspace:
             return png
         finally:
             self.source_slot.release()
+
+    def start_source_proxy(self, body):
+        require(set(body)=={"asset"}, "Invalid source proxy request")
+        with self.project() as p:
+            p.asset(body["asset"])
+        return self.source_proxy_session.start(body["asset"])
+
+    def source_proxy_frame(self, asset, tick):
+        with self.project() as p:
+            video,rgb=self.source_proxy_session.frame(p,asset,tick)
+        return png_preview(video,rgb)
 
     def import_file(self, path, label, fps, discard):
         with self.project() as p:
@@ -589,6 +604,12 @@ def make_server(work, collection, port, *, recovery_only=False):
                     q=parse_qs(parsed.query,max_num_fields=4)
                     require(set(q)=={"asset","tick"} and all(len(a)==1 for a in q.values()),"Invalid source request")
                     self.reply(200,work.source_frame(q["asset"][0],int(q["tick"][0])),"image/png")
+                elif parsed.path=="/source-proxy-frame":
+                    self.allowed(True)
+                    q=parse_qs(parsed.query,max_num_fields=2,strict_parsing=True)
+                    require(set(q)=={"asset","tick"} and all(len(a)==1 for a in q.values())
+                            and re.fullmatch(r"[0-9]{1,10}",q["tick"][0]),"Invalid source proxy frame request")
+                    self.reply(200,work.source_proxy_frame(q["asset"][0],int(q["tick"][0])),"image/png")
                 elif parsed.path=="/proxy-media":
                     q=parse_qs(parsed.query,max_num_fields=1)
                     require(set(q)=={"revision"} and len(q["revision"])==1,"Invalid proxy request")
@@ -646,6 +667,8 @@ def make_server(work, collection, port, *, recovery_only=False):
                 elif self.path=="/edit": self.reply(200,work.edit(self.read_json()))
                 elif self.path=="/gbr-preview":
                     self.reply(200,work.prepare_gbr(self.read_json()))
+                elif self.path=="/source-proxy":
+                    self.reply(202,work.start_source_proxy(self.read_json()))
                 elif self.path=="/proxy":
                     q=self.read_json()
                     require(set(q)=={"revision"},"Invalid proxy request")

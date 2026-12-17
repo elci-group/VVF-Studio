@@ -44,3 +44,6 @@ nav{display:flex;gap:.65rem;flex-wrap:wrap}
 #bin-remove-confirm{max-width:min(36rem,calc(100% - 2rem));padding:0;background:#202b37;color:#eef4f7;border:1px solid #536372;border-radius:.85rem}
 #bin-remove-confirm form{display:block;margin:0;border:0}
 #bin-remove-confirm::backdrop{background:#071019b0}
+
+.catalog-jumps a{padding:.15rem .1rem}
+#catalog-query,#results-title,#bin-members-title{scroll-margin-block:1rem}

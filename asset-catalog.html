@@ -15,10 +15,14 @@
 <p class="brand">VVF Studio / Library</p>
 <h1>Media catalogue</h1>
 <p id="source-name"></p>
+<nav class="catalog-jumps" aria-label="Catalogue navigation">
 <a href="/">Back to Studio</a>
+<a href="#catalog-query" data-catalog-jump>Jump to filters</a>
+<a href="#results-title" data-catalog-jump>Jump to results</a>
+</nav>
 </header>
 <form id="filters" aria-label="Asset filters">
-<label class="search">Label or asset ID <input name="query" type="search" maxlength="160" placeholder="Search imported media"></label>
+<label class="search">Label or asset ID <input id="catalog-query" name="query" type="search" maxlength="160" placeholder="Search imported media"></label>
 <label>Picture <select name="representation">
 <option value="">Any picture</option><option value="rgbv">RGBV</option><option value="vvf">VVF</option>
 <option value="offline">Offline</option><option value="unsafe">Unsafe path</option>
@@ -74,7 +78,7 @@
 </div>
 <p id="bin-status" role="status" aria-live="polite"></p>
 <p id="bin-error" role="alert"></p>
-<h3 id="bin-members-title">Bin members</h3>
+<h3 id="bin-members-title" tabindex="-1">Bin members</h3>
 <p id="bin-member-status" role="status" aria-live="polite">Choose a bin to see its assets.</p>
 <ul id="bin-members" aria-labelledby="bin-members-title"></ul>
 <nav aria-label="Bin member pages">
@@ -93,7 +97,8 @@
 </dialog>
 <section aria-labelledby="results-title">
 <header class="section-head">
-<h2 id="results-title">Matching assets</h2>
+<h2 id="results-title" tabindex="-1">Matching assets</h2>
+<a href="#catalog-query" data-catalog-jump>Back to filters</a>
 <p>File and audio states are observations, not verification.</p>
 </header>
 <p id="status" role="status" aria-live="polite"></p>

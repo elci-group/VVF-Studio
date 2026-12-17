@@ -16,7 +16,9 @@ const tell=(s)=>{notice=s;nodeText("notice",s);$('alert').textContent=s;};
 const label=(id)=>state.assets.find(a=>a.id===id)?.label||"Offline source";
 const idempotency=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
 const sourceStates=new Map();
-let sourcePaint=0,lastSourceKey="",sourceURL=null;
+let sourcePaint=0,lastSourceKey="",sourceURL=null,sourceProxyAsset=null,sourceProxyPoll=0;
+const sourceProxyFor=a=>a&&state.source_proxy?.asset===a.id?state.source_proxy:null;
+const sourceProxySelected=a=>sourceProxyAsset===a?.id&&sourceProxyFor(a)?.status==="ready";
 let movie=null, movieRevision=null, previewPoll=0;
 function sourceState(){
  if(!assetId)return null;
@@ -469,13 +471,14 @@ async function renderSource(a,ss){
  const m=$("source_monitor_surface");
  if(!m)return;
  m.classList.add("monitor");m.setAttribute("aria-label","Source monitor");
- const key=a?.id+":"+ss?.tick;
+ const useProxy=sourceProxySelected(a);
+ const key=a?.id+":"+ss?.tick+":"+(useProxy?"proxy":"original");
  if(key===lastSourceKey)return;
  lastSourceKey=key;
  const generation=++sourcePaint;
  const stale=()=>generation!==sourcePaint||$("source_monitor_surface")!==m;
  const label=document.createElement("span");
- label.textContent=a?"Reading source frame "+ss.tick+"…":"Select a source in Media.";
+ label.textContent=a?(useProxy?"Reading source proxy frame ":"Reading source frame ")+ss.tick+"…":"Select a source in Media.";
  m.replaceChildren(label);
  if(!a)return;
  m.setAttribute("aria-busy","true");
@@ -483,7 +486,9 @@ async function renderSource(a,ss){
    let response;
    for(let attempts=0;attempts<5;attempts++){
      if(stale())return;
-     response=await fetch("/source-frame?asset="+encodeURIComponent(a.id)+"&tick="+ss.tick);
+     const route=useProxy?"/source-proxy-frame":"/source-frame";
+     response=await fetch(route+"?asset="+encodeURIComponent(a.id)+"&tick="+ss.tick,
+       useProxy?{headers:{"X-Studio-Token":token}}:{});
      if(response.status!==409)break;
      await new Promise(resolve=>setTimeout(resolve,90));
    }
@@ -491,13 +496,63 @@ async function renderSource(a,ss){
    const blob=await response.blob();
    if(stale())return;
    const url=URL.createObjectURL(blob),img=document.createElement("img");
-   img.alt="Source frame "+ss.tick;img.src=url;
+   img.alt=(useProxy?"Source proxy frame ":"Source frame ")+ss.tick;img.src=url;
    try{await img.decode();}catch(err){URL.revokeObjectURL(url);throw err;}
    if(stale()){URL.revokeObjectURL(url);return;}
    if(sourceURL)URL.revokeObjectURL(sourceURL);
    sourceURL=url;m.replaceChildren(img);
- }catch(e){if(!stale())label.textContent=e.message;}
+   if(useProxy){
+     const badge=document.createElement("span");
+     const info=sourceProxyFor(a);
+     badge.textContent="SOURCE PROXY · "+info.width+"×"+info.height+" · preview only";
+     badge.style.cssText="position:absolute;bottom:6px;left:8px;z-index:1;background:#fbd879;color:#241e0d;padding:3px 6px;font-size:12px;font-weight:700;pointer-events:none";
+     m.append(badge);
+   }
+ }catch(e){
+   if(stale())return;
+   if(!useProxy){label.textContent=e.message;return;}
+   sourceProxyAsset=null;
+   label.textContent="Source proxy unavailable. Returning to original…";
+   try{await refresh();}catch{}
+   if(stale())return;
+   tell("Source proxy unavailable; original selected.");draw();
+ }
  finally{if(!stale())m.removeAttribute("aria-busy");}
+}
+async function watchSourceProxy(asset,watch){
+ for(let attempt=0;attempt<360;attempt++){
+   if(view!=="edit"||watch!==sourceProxyPoll||asset!==assetId)return;
+   await new Promise(resolve=>setTimeout(resolve,500));
+   try{
+     const fresh=await fetchJSON("/state");
+     if(view!=="edit"||watch!==sourceProxyPoll||asset!==assetId)return;
+     const proxy=fresh.source_proxy;
+     if(proxy?.asset===asset&&proxy.status==="running")continue;
+     await refresh();
+     if(view!=="edit"||watch!==sourceProxyPoll||asset!==assetId)return;
+     tell(proxy?.status==="ready"?"Source proxy ready. Original still active.":proxy?.error||"Source proxy unavailable.");
+     draw();return;
+   }catch(e){if(watch===sourceProxyPoll)tell(e.message);return;}
+ }
+}
+async function toggleSourceProxy(){
+ const a=state.assets.find(x=>x.id===assetId);
+ if(!a)return;
+ const info=sourceProxyFor(a);
+ if(sourceProxySelected(a)){
+   sourceProxyAsset=null;
+   tell("Original source active.");
+ }else if(info?.status==="ready"){
+   sourceProxyAsset=a.id;
+   tell("Source proxy active for viewing only.");
+ }else{
+   const next=await post("/source-proxy",{asset:a.id});
+   if(view!=="edit"||a.id!==assetId)return;
+   state.source_proxy=next;
+   tell("Source proxy queued. Original remains active.");
+   if(next.status==="running")void watchSourceProxy(a.id,++sourceProxyPoll);
+ }
+ draw();
 }
 function receiptLine(r){
  if(!r)return "";
@@ -605,7 +660,8 @@ function drawSlip(){
 function draw(){
  const a=state.assets.find(x=>x.id===assetId), c=selected(), t=c?c.in+tick-c.at:-1;
  const layer=c?.group==="layer", inClip=!!c&&t>=c.in&&t<c.out, inside=inClip&&t>c.in;
- const ss=sourceState(), job=state.jobs.at(-1);
+ const ss=sourceState(), job=state.jobs.at(-1), sourceProxy=sourceProxyFor(a);
+ if(sourceProxyAsset&&sourceProxyAsset!==a?.id)sourceProxyAsset=null;
  const marked=!!a&&ss.in!==null&&ss.out!==null&&ss.in<=ss.out;
  const range=ss ? "In "+(ss.in??"—")+" · Out "+(ss.out??"—")+(marked?" · "+(ss.out-ss.in+1)+" frames":"") : "No source range";
  const plan=editPlan(a,ss), canEdit=!!plan.source, roll=rollInfo(c), slip=slipInfo(c), slide=slideInfo(c);
@@ -623,6 +679,8 @@ function draw(){
    track_info:"TARGET V"+(track+1)+(c?" / SELECTED V"+(c.track+1):""),
    patch_layer:"Overwrite V"+(track+1),patch_scope:patch.detail,
    playhead:clock(tick),duration:state.frames+" frames",
+   source_proxy_toggle:sourceProxySelected(a)?"Use original":sourceProxy?.status==="ready"?"Use proxy":
+      sourceProxy?.status==="running"?"Preparing…":sourceProxy?.status==="failed"?"Retry proxy":"Prepare proxy",
    source_playhead:ss?"F "+String(ss.tick).padStart(5,"0"):"No source",source_range:range,
    roll_detail:roll?"V1 cut "+roll.at+" · Earlier "+roll.back+" / Later "+roll.forward+" frames":
      "Select the start of a V1 clip after the first.",
@@ -637,6 +695,7 @@ function draw(){
  paintEditImpact(plan);
  if(view==="edit")nodeText("clip_title",layer?"Selected layer":"Base clip");
  $("snap_toggle")?.setAttribute("aria-pressed",timelineSnap);
+ $("source_proxy_toggle")?.setAttribute("aria-pressed",sourceProxySelected(a));
  const receipt=$("export_receipt");
  if(receipt&&!$("download_export")){
    const completed=state.jobs.filter(x=>x.status==="verified").slice(-3).reverse();
@@ -662,7 +721,7 @@ function draw(){
  const controls={asset_previous:state.assets.length>1,asset_next:state.assets.length>1,append:!!a,
    clip_previous:state.graph.clips.length>1,clip_next:state.graph.clips.length>1,previous:tick>0,next:state.frames>0&&tick<state.frames,
    source_previous:!!a&&ss.tick>0,source_next:!!a&&ss.tick<a.video.count-1,
-   source_seek:!!a,source_mark_in:!!a,source_mark_out:!!a,source_clear_marks:!!ss&&(ss.in!==null||ss.out!==null),
+   source_seek:!!a,source_proxy_toggle:!!a&&state.source_proxy?.status!=="running",source_mark_in:!!a,source_mark_out:!!a,source_clear_marks:!!ss&&(ss.in!==null||ss.out!==null),
    insert_range:canEdit,overwrite_range:canEdit,roll_back:(roll?.back||0)>0,roll_forward:(roll?.forward||0)>0,
    slip_edit:!!slip&&(slip.minimum<0||slip.maximum>0),
    slide_edit:!!slide&&(slide.minimum<0||slide.maximum>0),
@@ -737,11 +796,13 @@ async function play(){
 }
 async function act(id, payload){
  if(id.startsWith("nav_")){
-   pause();browserRun++;const next=id.slice(4);if(!collection.nodes[next])return;
+   pause();browserRun++;sourceProxyPoll++;const next=id.slice(4);if(!collection.nodes[next])return;
    view=next;build();$("nav_"+view)?.focus({preventScroll:true});
    if(view==="edit")void refresh().then(()=>{
      if(view!=="edit")return;
      draw();if(state.proxy?.status==="running")void watchPreview(state.revision,++previewPoll);
+     if(state.source_proxy?.status==="running"&&state.source_proxy.asset===assetId)
+       void watchSourceProxy(assetId,++sourceProxyPoll);
    }).catch(e=>tell(e.message));
    return;
  }
@@ -757,6 +818,10 @@ async function act(id, payload){
    return;
  }
  if(pending||$(id)?.disabled)return;
+ if(id==="source_proxy_toggle"){
+   try{await toggleSourceProxy();}catch(e){tell(e.message);}
+   return;
+ }
  const rollControl=(id==="roll_back"||id==="roll_forward")&&document.activeElement===$(id);
 
  const c=selected(),t=c?c.in+tick-c.at:0, a=state.assets.find(a=>a.id===assetId);

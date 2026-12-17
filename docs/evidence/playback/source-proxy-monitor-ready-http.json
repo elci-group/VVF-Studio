@@ -1,0 +1,32 @@
+{
+  "scope": "Authenticated Source Monitor frame endpoint; prior locally built real UVG cache seeded as ready only in this test",
+  "source_4k_asset": "b0b174a1fe62fb2664beb5232bcca7a2440c3f9155d7f7c095ebd8d1fda6ca28",
+  "proxy_dimensions": [
+    640,
+    360
+  ],
+  "source_frames": 8,
+  "order": [
+    0,
+    3,
+    7,
+    1,
+    6,
+    2,
+    5,
+    4
+  ],
+  "first_request_ms_including_full_seal": 282.19247899960465,
+  "warm_request_ms_including_http_and_png": [
+    35.65175699986867,
+    25.88595900033397,
+    26.61164899927826,
+    25.92514200023288,
+    22.868263000418665,
+    26.649735000319197,
+    27.69500800059177
+  ],
+  "full_seal_calls": 1,
+  "timeline_revision_unchanged": true,
+  "not_measured": "Prepare duration, browser presentation for 4K, physical low-end hardware, exact native playback"
+}

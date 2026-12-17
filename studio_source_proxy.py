@@ -67,12 +67,12 @@ def downsample(frame, video, width, height, step):
     return result
 
 
-def source_frames(project, path, video):
+def source_frames(project, path, video, *, background=False):
     if path.suffix == ".vvf":
-        window = min(4, MAX_BATCH_BYTES // video.frame_bytes)
+        window = 1 if background else min(4, MAX_BATCH_BYTES // video.frame_bytes)
         for start in range(0, video.count, 64):
             with closing(stream_vvf_range(project.vvf, path, video, start, min(start + 64, video.count),
-                                          window)) as stream:
+                                          window, workers=1 if background else 2)) as stream:
                 yield from stream
     else:
         with path.open("rb") as source:
@@ -82,7 +82,7 @@ def source_frames(project, path, video):
             require(not source.read(1), "canonical RGBV gained trailing data")
 
 
-def build_proxy(project, identity, target):
+def build_proxy(project, identity, target, *, background=False):
     """Write an immutable derived cache, never an asset or project revision."""
     target = Path(target).absolute()
     require(not target.exists() and not target.is_symlink(), "proxy target already exists")
@@ -95,7 +95,7 @@ def build_proxy(project, identity, target):
         seen = 0
         with staging.open("xb") as out:
             out.write(bytes(VSP.size))
-            with closing(source_frames(project, source, video)) as frames:
+            with closing(source_frames(project, source, video, background=background)) as frames:
                 for frame in frames:
                     require(seen < video.count, "native source returned excess frames")
                     sample = downsample(frame, video, width, height, step)
@@ -115,35 +115,53 @@ def build_proxy(project, identity, target):
             "proxy_rgb8_sha256": sha.hexdigest()}
 
 
-def file_signature(fd):
-    found = os.fstat(fd)
+def stat_signature(found):
     return found.st_dev, found.st_ino, found.st_size, found.st_mtime_ns, found.st_ctime_ns
 
 
+def file_signature(fd):
+    return stat_signature(os.fstat(fd))
+
+
+def path_signature(path):
+    try:
+        found=path.lstat()
+    except OSError as exc:
+        raise StudioError("proxy cache path changed") from exc
+    require(stat.S_ISREG(found.st_mode), "unsafe proxy cache type")
+    return stat_signature(found)
+
+
 class SourceProxy:
-    def __init__(self, project, identity, source, video, binding, width, height, file, seal):
+    def __init__(self, project, identity, source, video, binding, width, height, file, seal, target):
         self.project, self.identity, self.source, self.video = project, identity, source, video
         self.binding, self.width, self.height, self.file, self.seal = binding, width, height, file, seal
+        self.target=target
 
-    def frame(self, tick):
+    def _active(self, project):
+        require(project.asset(self.identity) == self.video
+                and source_binding(project, self.identity, self.source) == self.binding,
+                "canonical asset changed; proxy is stale")
+        require(path_signature(self.target) == self.seal and file_signature(self.file.fileno()) == self.seal,
+                "proxy payload changed or truncated")
+
+    def frame(self, tick, *, project=None):
         tick = index(tick, "source frame")
         require(tick < self.video.count, "proxy tick outside canonical source")
-        require(source_binding(self.project, self.identity, self.source) == self.binding,
-                "canonical asset changed; proxy is stale")
+        project = self.project if project is None else project
+        self._active(project)
         size = self.width * self.height * 3
         self.file.seek(VSP.size + tick * size)
         pixels = self.file.read(size)
-        require(len(pixels) == size and file_signature(self.file.fileno()) == self.seal,
-                "proxy payload changed or truncated")
-        require(source_binding(self.project, self.identity, self.source) == self.binding,
-                "canonical asset changed; proxy is stale")
+        require(len(pixels) == size, "proxy payload truncated")
+        self._active(project)
         return pixels
 
 
 @contextmanager
 def open_proxy(project, identity, target):
     source, video, binding = source_snapshot(project, identity)
-    target = Path(target)
+    target = Path(target).absolute()
     require(not target.is_symlink(), "unsafe proxy cache path")
     try:
         # Nonblocking prevents a hostile FIFO from hanging before type validation.
@@ -153,6 +171,7 @@ def open_proxy(project, identity, target):
     with os.fdopen(fd, "rb") as file:
         require(stat.S_ISREG(os.fstat(fd).st_mode), "unsafe proxy cache type")
         seal = file_signature(fd)
+        require(path_signature(target) == seal, "proxy cache path changed")
         header = file.read(VSP.size)
         require(len(header) == VSP.size, "proxy header truncated")
         magic, asset, w, h, num, den, count, pw, ph, sha = VSP.unpack(header)
@@ -164,8 +183,9 @@ def open_proxy(project, identity, target):
         actual = hashlib.sha256()
         while data := file.read(1024**2):
             actual.update(data)
-        require(actual.digest() == sha and file_signature(fd) == seal, "proxy payload integrity mismatch")
-        yield SourceProxy(project, identity, source, video, binding, pw, ph, file, seal)
+        require(actual.digest() == sha and file_signature(fd) == seal and path_signature(target) == seal,
+                "proxy payload integrity mismatch")
+        yield SourceProxy(project, identity, source, video, binding, pw, ph, file, seal, target)
 
 
 def audition_page(proxy, start, end):
@@ -207,6 +227,7 @@ slider.addEventListener("input",seek);seek();
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--vvf", help="Pinned native VVF executable, for VVF asset ranges")
+    parser.add_argument("--background", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("project", type=Path)
     parser.add_argument("asset")
     actions = parser.add_subparsers(dest="action", required=True)
@@ -221,7 +242,7 @@ def main():
     p = Project(args.project, vvf=args.vvf)
     try:
         if args.action == "build":
-            print(json.dumps(build_proxy(p, args.asset, args.cache)))
+            print(json.dumps(build_proxy(p, args.asset, args.cache, background=args.background)))
         else:
             require(not args.page.exists() and not args.page.is_symlink(), "audition page already exists")
             with open_proxy(p, args.asset, args.cache) as proxy:
