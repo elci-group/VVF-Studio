@@ -15,11 +15,12 @@
          env!("CARGO_PKG_VERSION")
      );
  }
-@@ -992,6 +993,7 @@
+@@ -992,6 +993,8 @@
              check(Path::new(path))?;
          }
          "studio-editorial" => studio_editorial::project(&args[1..])?,
 +        "studio-program" => studio_program::present(&args[1..])?,
++        "studio-program-review" => studio_program::review(&args[1..])?,
          "inspect" => {
              let path = args
                  .get(1)

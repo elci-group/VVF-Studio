@@ -81,6 +81,24 @@ class NativeProgram(unittest.TestCase):
         with self.assertRaisesRegex(StudioError, "Incomplete"):
             display_sample(video, b"")
 
+    def test_review_queue_coalesces_and_refuses_old_or_out_of_range_requests(self):
+        from native_program_review import Latest
+        q = Latest(10)
+        self.assertFalse(q.accept(b"unrelated diagnostic\n"))
+        self.assertTrue(q.accept(b"studio-review request 1 0\n"))
+        self.assertEqual(q.take(), (1, 0))
+        self.assertTrue(q.wanted(1))
+        for tag in range(2, 10):
+            self.assertTrue(q.accept(f"studio-review request {tag} {tag}\n".encode()))
+        self.assertTrue(q.accept(b"studio-review request 10 99\n"))
+        self.assertTrue(q.accept(b"studio-review request 8 0\n"))
+        self.assertFalse(q.wanted(1))
+        self.assertEqual(q.take(), (9, 9))
+        self.assertTrue(q.accept(b"studio-review request 10 0\n"))
+        q.close()
+        self.assertFalse(q.wanted(10))
+        self.assertIsNone(q.take())
+
     def test_renderer_rejects_malformed_packets_before_display(self):
         goya = os.environ["GOYA_STUDIO_BIN"]
         command = [goya, "studio-program", str(SCENE), "1"]

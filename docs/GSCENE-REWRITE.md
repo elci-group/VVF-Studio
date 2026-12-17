@@ -173,3 +173,27 @@ and checks the Rust packet rejects invalid lengths and dimensions. The
 hosted Wayland trial additionally requires a real `wl_buffer` attachment
 and commit from the normal launcher under Weston. It does not measure
 playback speed or qualify other editing controls.
+
+### Native Program review: keyboard frame stepping
+
+Extend the still into a revision-pinned, read-only review session. A separate
+GScene authors the title, keyboard help, status and picture pane. The native
+adapter uses unmodified Left/Right for stepping and Escape to close. It
+clears the previous picture when the user steps. The decoder runs away from
+the Wayland loop; there is one decode in flight and at most one pending
+request. Every reply carries its request number, revision and frame index.
+Only the current matching reply can fill the pane. A concurrent edit makes
+new decode requests fail closed without switching revisions. This is frame
+review, not automatic playback, and does not replace the browser editor.
+
+Open at the first frame of revision 4 with:
+
+```sh
+sh run-local.sh /path/to/project --native-review 0 --revision 4
+```
+
+Left/Right steps, Escape closes. After a project edit, reopen to review the
+new revision. The hosted test uses the real Wayland path and triggers one
+synthetic step through the same seek state transition; it does not pretend
+to inject a physical keypress. It requires compositor buffer attachments
+and committed frame reports for both frame 0 and frame 1.

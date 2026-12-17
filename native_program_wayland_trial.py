@@ -31,7 +31,16 @@ def main():
         command[-3] = "1"
         stale = subprocess.run(command, env=env, capture_output=True, text=True, timeout=15)
         assert stale.returncode and "stale Program revision" in stale.stderr and ".attach(" not in stale.stderr, stale
-    print("PASS: VVF Studio native launcher committed a revision-2 Program still to Wayland; stale revision refused.")
+        review = subprocess.run(
+            ["sh", str(ROOT/"run-local.sh"), str(home/"edit"), "--native-review", "0",
+             "--revision", "2", "--test-review-step"],
+            env=env, capture_output=True, text=True, timeout=50,
+        )
+        if review.returncode != 0:
+            raise RuntimeError(f"native review failed:\n{review.stdout}\n{review.stderr}")
+        assert re.findall(r"committed revision 2 frame (\d+)", review.stdout) == ["0", "1"], review.stdout
+        assert len(re.findall(r"wl_surface[#@]\d+\.attach\(wl_buffer[#@]", review.stderr)) >= 2
+    print("PASS: Wayland received a pinned Program still and two stepped review frames; stale start refused.")
 
 
 if __name__ == "__main__":
