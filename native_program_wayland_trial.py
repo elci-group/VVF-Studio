@@ -47,8 +47,10 @@ def main():
         )
         if edit.returncode:
             raise RuntimeError(f"native edit failed:\n{edit.stdout}\n{edit.stderr}")
-        assert re.findall(r"committed revision (\d+) frame (\d+)", edit.stdout) == [("2", "2"), ("3", "2"), ("4", "2"), ("5", "2")], edit.stdout
-        assert len(re.findall(r"wl_surface[#@]\d+\.attach\(wl_buffer[#@]", edit.stderr)) >= 4
+        assert re.findall(r"committed revision (\d+) frame (\d+)", edit.stdout) == [("2", "2"), ("3", "2"), ("4", "2"), ("5", "2"), ("5", "0")], edit.stdout
+        assert re.findall(r"timeline revision (\d+) base (\d+) upper (\d+)", edit.stdout) == [
+            ("2", "1", "1"), ("3", "2", "1"), ("4", "1", "1"), ("5", "2", "1"), ("5", "2", "1")], edit.stdout
+        assert len(re.findall(r"wl_surface[#@]\d+\.attach\(wl_buffer[#@]", edit.stderr)) >= 5
         from studio import Project
         exact = Project(home/"edit", vvf=vvf)
         try:
@@ -57,7 +59,7 @@ def main():
             assert [(c["in"], c["out"]) for c in state["graph"]["clips"]] == [(0,2),(2,3)]
         finally:
             exact.close()
-    print("PASS: Wayland received a pinned still, two stepped review frames, and exact Program review across split, Undo, and Redo revisions.")
+    print("PASS: Wayland received a pinned still, two stepped review frames, and matching timeline projections across split, Undo, Redo, and a seek.")
 
 
 if __name__ == "__main__":

@@ -41,6 +41,78 @@ struct Picture {
     width: u32,
     height: u32,
     rgba: Vec<u8>,
+    spans: Vec<Span>,
+}
+
+#[derive(Clone, Copy)]
+struct Span { start: u64, end: u64, track: u8 }
+
+const MAX_SPANS: u32 = 10_000;
+
+fn overview(mut input: impl Read, duration: u64) -> Result<Vec<Span>, String> {
+    let mut count = [0; 4];
+    input.read_exact(&mut count).map_err(|_| "truncated timeline count")?;
+    let count = u32::from_le_bytes(count);
+    if count == 0 || count > MAX_SPANS { return Err("invalid timeline count".into()); }
+    let mut spans = Vec::with_capacity(count as usize);
+    let mut base_end = 0;
+    let mut greatest = 0;
+    for _ in 0..count {
+        let mut record = [0; 17];
+        input.read_exact(&mut record).map_err(|_| "truncated timeline span")?;
+        let start = u64::from_le_bytes(record[0..8].try_into().unwrap());
+        let end = u64::from_le_bytes(record[8..16].try_into().unwrap());
+        let track = record[16];
+        if start >= end || end > duration || track > 31 || (track == 0 && start != base_end) {
+            return Err("invalid timeline span".into());
+        }
+        if track == 0 { base_end = end; }
+        greatest = greatest.max(end);
+        spans.push(Span {start, end, track});
+    }
+    if greatest != duration { return Err("invalid timeline extent".into()); }
+    Ok(spans)
+}
+
+fn seek(rect: &Rect, x: f64, y: f64, duration: u64) -> Option<u64> {
+    if duration == 0 || !inside(rect, x, y) { return None; }
+    let offset = ((x * 1000.0 - rect.x as f64).floor() as i64).min(rect.width - 1);
+    Some((offset as u128 * duration as u128 / rect.width as u128) as u64)
+}
+
+fn bands(rect: Rect, shot: &Picture, duration: u64) -> Vec<(Rect, u32)> {
+    let cols = (rect.width / 1000).clamp(1, 4096) as usize;
+    let column = |tick| (tick as u128 * cols as u128 / duration as u128) as usize;
+    let x = |i: usize| rect.x + i as i64 * rect.width / cols as i64;
+    let mut upper = vec![0i32; cols + 1];
+    let mut base = vec![0u8; cols];
+    let mut shade = 1;
+    for span in &shot.spans {
+        let a = column(span.start);
+        let b = column(span.end).max(a + 1).min(cols);
+        if span.track == 0 { base[a..b].fill(shade); shade = 3 - shade; }
+        else { upper[a] += 1; upper[b] -= 1; }
+    }
+    let mut depth = 0;
+    let upper: Vec<_> = upper[..cols].iter().map(|n| { depth += n; u8::from(depth > 0) }).collect();
+    let mut output = Vec::new();
+    let make = |a, b, y, height| Rect { x: x(a), y, width: x(b) - x(a), height };
+    let half = rect.height / 2;
+    let pad = (half / 5).min(2500);
+    for (row, colors, y) in [(&upper, [0, 0x7453a6, 0], rect.y),
+                             (&base, [0, 0x267298, 0x3986af], rect.y + half)] {
+        let mut a = 0;
+        while a < cols {
+            let color = row[a];
+            let mut b = a + 1;
+            while b < cols && row[b] == color { b += 1; }
+            if color != 0 { output.push((make(a, b, y + pad, half - 2 * pad), colors[color as usize])); }
+            a = b;
+        }
+    }
+    let marker = column(shot.tick).min(cols - 1);
+    output.push((make(marker, (marker + 2).min(cols), rect.y, rect.height), 0xffd681));
+    output
 }
 
 fn receive_packet(mut input: impl Read, allow_empty: bool) -> Result<Picture, String> {
@@ -54,7 +126,7 @@ fn receive_packet(mut input: impl Read, allow_empty: bool) -> Result<Picture, St
     let width = u32::from_le_bytes(h[24..28].try_into().unwrap());
     let height = u32::from_le_bytes(h[28..32].try_into().unwrap());
     if allow_empty && width == 0 && height == 0 {
-        return Ok(Picture {revision, tick, width, height, rgba: Vec::new()});
+        return Ok(Picture {revision, tick, width, height, rgba: Vec::new(), spans: Vec::new()});
     }
     if width == 0 || width > MAX_PICTURE.0 || height == 0 || height > MAX_PICTURE.1 {
         return Err("invalid Program picture dimensions".into());
@@ -64,8 +136,10 @@ fn receive_packet(mut input: impl Read, allow_empty: bool) -> Result<Picture, St
     if rgba.chunks_exact(4).any(|p| p[3] != 255) {
         return Err("Program picture must be opaque RGBA8".into());
     }
-    Ok(Picture { revision, tick, width, height, rgba })
+    Ok(Picture { revision, tick, width, height, rgba, spans: Vec::new() })
 }
+
+type RenderedControls = (Vec<(Edit, Rect)>, Option<Rect>);
 
 fn draw(
     win: &mut GoyaWindow,
@@ -73,14 +147,14 @@ fn draw(
     shot: Option<&Picture>,
     status: &str,
     review: bool,
-    edit: Option<(bool, bool)>,
-) -> Result<Vec<(Edit, Rect)>, String> {
+    edit: Option<(bool, bool, u64)>,
+) -> Result<RenderedControls, String> {
     let (w, h) = win.size();
     if w > 4096 || h > 2160 { return Err("native Program viewport exceeds the display budget".into()); }
     let view = Viewport::new(f64::from(w), f64::from(h)).map_err(|e| e.to_string())?;
     let project = SceneProject::from_source(source.to_owned(), view).map_err(|e| e.to_string())?;
     let frame = project.frame();
-    if frame.nodes.len() != (if edit.is_some() { 8 } else if review { 5 } else { 4 })
+    if frame.nodes.len() != (if edit.is_some() { 10 } else if review { 5 } else { 4 })
         || (edit.is_none() && !project.scene().interactions.is_empty())
         || frame.nodes.iter().any(|node| node.is_input || (node.is_button && edit.is_none()))
     {
@@ -88,6 +162,7 @@ fn draw(
     }
     let mut pane = None;
     let mut controls = Vec::new();
+    let mut timeline = None;
     let (mut primitives, mut fills, mut fgs) = (Vec::new(), Vec::new(), Vec::new());
     for n in &frame.nodes {
         let r = n.rect;
@@ -98,6 +173,15 @@ fn draw(
             "program_title" => Primitive::Text(rect, n.text.clone().ok_or("missing Program title")?),
             "program_status" => Primitive::Text(rect, status.to_owned()),
             "program_keys" if review => Primitive::Text(rect, n.text.clone().ok_or("missing Program key legend")?),
+            "timeline_legend" if edit.is_some() => Primitive::Text(rect, n.text.clone().ok_or("missing timeline legend")?),
+            "timeline_overview" if edit.is_some() => {
+                if r.x < 0 || r.y < 0 || r.width < 1000 || r.height < 4000
+                    || r.x + r.width > i64::from(w) * 1000 || r.y + r.height > i64::from(h) * 1000
+                    || timeline.replace(rect).is_some() {
+                    return Err("invalid timeline pane".into());
+                }
+                Primitive::Panel(rect)
+            }
             "program_picture" => {
                 let x = (r.x + 999) / 1000;
                 let y = (r.y + 999) / 1000;
@@ -119,7 +203,7 @@ fn draw(
             name if edit.is_some() && n.is_button => {
                 let action = Edit::ACTIONS.into_iter().find(|op| op.node() == name)
                     .ok_or("unexpected native Program button")?;
-                let (undo, redo) = edit.unwrap();
+                let (undo, redo, _) = edit.unwrap();
                 let usable = shot.is_some() && match action {
                     Edit::Split => true, Edit::Undo => undo, Edit::Redo => redo,
                 };
@@ -133,6 +217,19 @@ fn draw(
         fgs.push(Some(0xe6eff9));
     }
     let pane = pane.ok_or("missing Program picture pane")?;
+    if let Some((_, _, duration)) = edit {
+        let bounds = timeline.ok_or("missing timeline pane")?;
+        if bounds.y < i64::from(pane.y) * 1000 + i64::from(pane.height) * 1000 {
+            return Err("timeline overlaps Program pane".into());
+        }
+        if let Some(picture) = shot {
+            for (rect, color) in bands(bounds, picture, duration) {
+                primitives.push(Primitive::Panel(rect));
+                fills.push(Some(color));
+                fgs.push(None);
+            }
+        }
+    }
     let layer = shot.map(|shot| RgbaLayer {
         x: pane.x + (pane.width as i32 - shot.width as i32).div_euclid(2),
         y: pane.y + (pane.height as i32 - shot.height as i32).div_euclid(2),
@@ -141,7 +238,7 @@ fn draw(
     });
     win.present_composited(&primitives, &fills, &fgs, [230, 239, 249], [14, 20, 28], 3, layer)
         .map_err(|e| e.to_string())?;
-    Ok(controls)
+    Ok((controls, timeline))
 }
 
 pub fn present(args: &[String]) -> Result<(), String> {
@@ -261,7 +358,10 @@ pub fn review(args: &[String]) -> Result<(), String> {
             if stdin.read_exact(&mut tag).is_err() {
                 break;
             }
-            let reply = receive_packet(&mut stdin, true).map(|picture| (u64::from_le_bytes(tag), picture));
+            let reply = receive_packet(&mut stdin, true).and_then(|mut picture| {
+                if edit && picture.width > 0 { picture.spans = overview(&mut stdin, end)?; }
+                Ok((u64::from_le_bytes(tag), picture))
+            });
             let bad = reply.is_err();
             if send.send(reply).is_err() || bad {
                 break;
@@ -280,6 +380,7 @@ pub fn review(args: &[String]) -> Result<(), String> {
     let mut pending_edit: Option<Edit> = None;
     let mut edit_notice = "";
     let mut buttons = Vec::new();
+    let mut timeline: Option<Rect> = None;
     let (mut undo, mut redo) = (0u64, 0u64);
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
     while !win.close_requested() {
@@ -292,6 +393,13 @@ pub fn review(args: &[String]) -> Result<(), String> {
                 PlatformEvent::KeySpecial(KeySpecial::ArrowRight) if pending_edit.is_none() => dest = (dest + 1).min(end - 1),
                 PlatformEvent::KeySpecial(KeySpecial::ArrowLeft) if pending_edit.is_none() => dest = dest.saturating_sub(1),
                 PlatformEvent::PointerPress(x, y) if edit && last_size == win.size() => {
+                    if pending_edit.is_none() && picture.is_some() && last_report == serial {
+                        if let Some(frame) = timeline.as_ref().and_then(|r| seek(r, x, y, end)) {
+                            dest = frame;
+                            action = None;
+                            continue;
+                        }
+                    }
                     action = buttons.iter().find(|(_, button)| inside(button, x, y)).map(|(op, _)| *op);
                 },
                 _ => {}
@@ -300,6 +408,13 @@ pub fn review(args: &[String]) -> Result<(), String> {
         if smoke && last_report == serial {
             if edit {
                 action = match serial { 1 => Some(Edit::Split), 2 => Some(Edit::Undo), 3 => Some(Edit::Redo), _ => None };
+                if serial == 4 && tick != 0 {
+                    let bounds = timeline.as_ref().ok_or("missing committed timeline")?;
+                    dest = seek(bounds, bounds.x as f64 / 1000.0 + 0.001,
+                                (bounds.y + bounds.height / 2) as f64 / 1000.0, end)
+                        .ok_or("timeline seek failed")?;
+                    if dest != 0 { return Err("timeline seek expected frame zero".into()); }
+                }
                 if let Some(op) = action {
                     if !buttons.iter().any(|(shown, _)| *shown == op) { return Err("required test edit is unavailable".into()); }
                 }
@@ -350,17 +465,23 @@ pub fn review(args: &[String]) -> Result<(), String> {
         if dirty || size != last_size {
             let state = if picture.is_some() {"Frame"} else if unavailable {"Unavailable"} else {"Loading"};
             let status = format!("Revision {revision}   |   {state} {tick}   {edit_notice}");
-            buttons = draw(&mut win, &source, picture.as_ref(), &status, true,
-                           edit.then_some((undo > 0, redo > 0)))?;
+            let (next_buttons, next_timeline) = draw(&mut win, &source, picture.as_ref(), &status, true,
+                           edit.then_some((undo > 0, redo > 0, end)))?;
             if win.frame_committed() {
                 dirty = false;
                 last_size = size;
+                buttons = next_buttons;
+                timeline = next_timeline;
                 if let Some(shot) = &picture {
                     if last_report != serial {
                         last_report = serial;
+                        if edit {
+                            let base = shot.spans.iter().filter(|s| s.track == 0).count();
+                            println!("studio-review: timeline revision {revision} base {base} upper {}", shot.spans.len() - base);
+                        }
                         println!("studio-review: committed revision {revision} frame {tick} ({}x{} RGBA8)", shot.width, shot.height);
                     }
-                    if smoke && ((edit && serial == 4) || (!edit && did_smoke_step)) {
+                    if smoke && ((edit && serial == 5) || (!edit && did_smoke_step)) {
                         win.pump(1);
                         return Ok(());
                     }

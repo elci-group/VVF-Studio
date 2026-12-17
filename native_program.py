@@ -34,19 +34,21 @@ def display_sample(video, rgb):
     return w, h, out
 
 
-def snapshot(project, revision, tick):
+def snapshot(project, revision, tick, *, projection=None):
     limit = (1 << 63) - 1
     require(type(revision) is int and 0 <= revision <= limit and
             type(tick) is int and 0 <= tick <= limit, "Invalid Program frame key")
     project.db.execute("BEGIN")
     try:
-        require(project.state()["revision"] == revision, "stale Program revision")
+        state = project.state()
+        require(state["revision"] == revision, "stale Program revision")
+        metadata = projection(state["graph"]) if projection is not None else None
         video, rgb = project.frame(tick)
     finally:
         project.db.execute("ROLLBACK")
     sample = display_sample(video, rgb)
     require(project.state()["revision"] == revision, "stale Program revision")
-    return sample
+    return sample if projection is None else (*sample, metadata)
 
 
 def main(argv=None):

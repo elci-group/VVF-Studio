@@ -69,6 +69,35 @@ class NativeProgram(unittest.TestCase):
             finally:
                 p.close()
 
+    def test_timeline_overview_is_exactly_pinned_across_edits(self):
+        import struct
+        from native_program_review import split_base, timeline_packet
+        read = struct.Struct("<QQB")
+        def overview(project, revision, duration):
+            _, _, _, packet = snapshot(project, revision, 0,
+                projection=lambda graph: timeline_packet(graph, duration))
+            return struct.unpack_from("<I", packet)[0], list(read.iter_unpack(packet[4:]))
+
+        with tempfile.TemporaryDirectory() as d:
+            project, _, _, _ = create_fixture(Path(d))
+            try:
+                self.assertEqual(overview(project, 2, 3), (2, [(0,3,0), (1,2,1)]))
+                asset = project.state()["graph"]["clips"][0]["asset"]
+                project.command({"op":"place", "asset":asset, "in":0, "out":2, "track":2, "at":1}, 2, "overlap")
+                project.command({"op":"place", "asset":asset, "in":2, "out":4, "track":3, "at":5}, 3, "tail")
+                self.assertEqual(overview(project, 4, 7), (4, [(0,3,0), (1,2,1), (1,3,2), (5,7,3)]))
+                with self.assertRaisesRegex(StudioError, "stale"):
+                    overview(project, 3, 3)
+                with self.assertRaisesRegex(StudioError, "overview interval"):
+                    overview(project, 4, 6)
+                project.command({"op":"undo"}, 4, "undo-tail")
+                project.command({"op":"undo"}, 5, "undo-overlap")
+                self.assertEqual(split_base(project, 6, 2, "overview-split"), 7)
+                self.assertEqual(overview(project, 7, 3), (3, [(0,2,0), (2,3,0), (1,2,1)]))
+                self.assertEqual(project.state()["revision"], 7)
+            finally:
+                project.close()
+
     def test_display_budget_and_independent_pixel_mapping(self):
         video = Video(3840, 2160, 1, 24, 1)
         row = b"".join(bytes((p % 256, (p + 1) % 256, 90)) for p in range(video.width))

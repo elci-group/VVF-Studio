@@ -8,7 +8,9 @@
     @button program_split { position_p: (0.54, 0.081, 0); extent_p: (0.17, 0.04, 0); text: "Split base clip"; text-size: 3; fill: #244769 }
     @button program_undo { position_p: (0.724, 0.081, 0); extent_p: (0.111, 0.04, 0); text: "Undo"; text-size: 3; fill: #244769 }
     @button program_redo { position_p: (0.849, 0.081, 0); extent_p: (0.111, 0.04, 0); text: "Redo"; text-size: 3; fill: #244769 }
-    @cell program_picture { position_p: (0.03125, 0.125, 0); extent_p: (0.9375, 0.8125, 0); fill: #090E17; @iden { label: "Edited picture"; } }
+    @cell program_picture { position_p: (0.03125, 0.125, 0); extent_p: (0.9375, 0.7125, 0); fill: #090E17; @iden { label: "Edited picture"; } }
+    @cell timeline_legend { position_p: (0.033333, 0.846, 0); extent_p: (0.91, 0.04, 0); text: "Timeline | Top: upper video  Bottom: V1  |  Click to seek"; text-size: 3; fill: #142232 }
+    @cell timeline_overview { position_p: (0.03125, 0.895, 0); extent_p: (0.9375, 0.076, 0); fill: #090E17 }
   }
   @interaction split { id: "studio.program.split"; trigger: button.program_split.activate; class: D1; state { write command: text; } input { } set command = "split_base"; }
   @interaction undo { id: "studio.program.undo"; trigger: button.program_undo.activate; class: D1; state { write command: text; } input { } set command = "undo"; }

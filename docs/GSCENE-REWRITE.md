@@ -235,3 +235,24 @@ test transcript. The hosted workflow writes the suite transcript to a
 fresh runner-local file and prints it on failure. It does not rerun tests,
 suppress failures or skip the parity gate. Keep this output separate from
 any project data and do not use it to admit a gap.
+
+### Native timeline overview and point-seek
+
+The edit GScene now authors a timeline pane and its legend. It shows the
+base clip boundaries on the bottom, the union of upper video on top, and
+a playhead. This is a navigation overview, not a fully editable multitrack
+timeline. Upper overlaps are merged only for display; the journal and
+exact export remain unchanged.
+
+Each accepted Program frame and its bounded list of half-open intervals
+comes from the same journal snapshot. No prior projection is shown while
+a new seek or edit is pending. The renderer scales intervals to the pane
+width; it never rounds the edit graph itself. An in-pane click maps directly
+to a frame without an edit, including at the far left. The right edge is
+exclusive. A peer edit still requires reopening at the new revision.
+
+The hosted test clicks the authored pane through the same coordinate
+mapping with a synthetic test input after Redo, checks the last seek leaves
+the revision unchanged, and checks real compositor buffer commits.
+Physical input injection, dragging, track editing and real-time playback
+are outside this slice.

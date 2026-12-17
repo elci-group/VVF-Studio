@@ -7,7 +7,7 @@ import uuid
 from threading import Condition, Thread
 
 from native_program import HEADER, MAGIC, snapshot
-from studio import Project, StudioError, require
+from studio import MAX_CLIPS, Project, StudioError, require
 from studio_range import RangeError
 
 SCENES = Path(__file__).resolve().parent / "scenes"
@@ -56,6 +56,23 @@ class Latest:
         with self.cv:
             self.closed = True
             self.cv.notify_all()
+
+
+def timeline_packet(graph, duration):
+    """Bounded timeline overview. No asset names, edits or source offsets."""
+    clips, layers = graph["clips"], graph.get("layers", [])
+    require(0 < len(clips) + len(layers) <= MAX_CLIPS, "Invalid timeline overview count")
+    spans, pos = [], 0
+    for clip in clips:
+        stop = pos + clip["out"] - clip["in"]
+        spans.append((pos, stop, 0))
+        pos = stop
+    for clip in layers:
+        start = clip["at"]
+        spans.append((start, start + clip["out"] - clip["in"], clip["track"]))
+    require(all(0 <= a < b <= duration and 0 <= track <= 31 for a, b, track in spans)
+            and max(b for _, b, _ in spans) == duration, "Invalid overview interval")
+    return struct.pack("<I", len(spans)) + b"".join(struct.pack("<QQB", *span) for span in spans)
 
 
 def split_base(project, revision, tick, command_id):
@@ -119,13 +136,19 @@ def run(project_path, revision, first, end, *, goya, codec, smoke=False, edit=Fa
                         try:
                             if edit and job[2]:
                                 current = history.apply(p, current, tick, f"{session}-{serial}", job[2])
-                            w, h, sample = snapshot(p, current, tick)
+                            if edit:
+                                w, h, sample, spans = snapshot(p, current, tick,
+                                    projection=lambda graph: timeline_packet(graph, end))
+                            else:
+                                w, h, sample = snapshot(p, current, tick)
                         except (StudioError, RangeError, OSError, subprocess.SubprocessError):
                             w, h, sample = 0, 0, b""
                         if channel.wanted(serial):
                             child.stdin.write(SERIAL.pack(serial))
                             child.stdin.write(HEADER.pack(MAGIC, current, tick, w, h))
                             child.stdin.write(sample)
+                            if edit and w:
+                                child.stdin.write(spans)
                             child.stdin.flush()
                 finally:
                     p.close()
