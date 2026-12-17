@@ -175,7 +175,11 @@ class Project:
             yield
             self.db.execute("COMMIT")
         except BaseException:
-            self.db.execute("ROLLBACK")
+            # SQLITE_FULL and certain I/O errors can roll SQLite back itself.
+            # Do not mask the original fault with a second rollback error.
+            if self.db.in_transaction:
+                with contextlib.suppress(sqlite3.Error):
+                    self.db.execute("ROLLBACK")
             raise
 
     def state(self):
@@ -400,6 +404,20 @@ class Project:
                             "roll exceeds source handles or would empty a clip")
                     clips[right_index-1:right_index+1] = [
                         dict(left, out=left_out), dict(right, **{"in": right_in})]
+                elif op == "slip":
+                    require(set(command) == {"op", "clip", "delta"}, "unexpected slip fields")
+                    clip_index = index(command["clip"], "V1 clip")
+                    delta = command["delta"]
+                    require(type(delta) is int and delta != 0 and -MAX_U32 <= delta <= MAX_U32,
+                            "slip requires a nonzero signed frame delta")
+                    require(clip_index < len(clips), "V1 slip clip not found")
+                    clip = clips[clip_index]
+                    source_in, source_out = clip["in"] + delta, clip["out"] + delta
+                    require(0 <= source_in and source_out <= self.asset(clip["asset"]).count,
+                            "slip exceeds source handles")
+                    # Shifting the whole half-open source interval preserves
+                    # the clip's timeline slot and duration on every track.
+                    clips[clip_index] = dict(clip, **{"in": source_in, "out": source_out})
                 elif op in {"split", "delete", "trim"}:
                     require(set(command) == ({"op","clip","at"} if op == "split" else
                                              {"op","clip","in","out"} if op == "trim" else {"op","clip"}),

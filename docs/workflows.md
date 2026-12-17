@@ -115,3 +115,17 @@ moves do not change the edit history.
 Run `python roll_trim_browser_trial.py` with the same `GOYA_STUDIO_BIN`
 and `CHROMIUM` settings as for the keyboard trial, optionally setting
 `STUDIO_ROLL_SCREENSHOT`.
+
+### Slip a clip without moving it
+
+Select a V1 clip that has unused footage on either side and open **Slip V1 clip**.
+Enter a positive or negative number of frames. The dialog shows the available
+shift and the new inclusive source range before you apply it. The clip does
+not move or change length, upper tracks do not move, and linked A1 audio
+follows the new source frames. The current Program playhead is retained.
+Cancel leaves the edit unchanged; Undo or Redo treats the slip as one edit.
+
+To do the same via the CLI, pass `{"op":"slip","clip":1,"delta":-2}` as the
+edit command JSON. The V1 clip index is zero-based. The browser test is
+`python slip_trim_browser_trial.py`, with the same `GOYA_STUDIO_BIN` and
+`CHROMIUM` settings as for the keyboard trial.

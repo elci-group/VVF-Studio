@@ -109,6 +109,34 @@ def _prune(directory, rows):
         sync_dir(directory)
 
 
+
+def _reap_auto_stage(path):
+    if not stat.S_ISDIR(path.lstat().st_mode):
+        return
+    sqlite_names = {DB, DB + "-journal", DB + "-wal", DB + "-shm"}
+
+    def sqlite_file(entry):
+        return entry.name in sqlite_names and stat.S_ISREG(entry.lstat().st_mode)
+
+    removable_files, removable_dirs = [], []
+    for entry in path.iterdir():
+        if sqlite_file(entry):
+            removable_files.append(entry)
+        elif entry.name.startswith(".studio-backup-") and stat.S_ISDIR(entry.lstat().st_mode):
+            inner = list(entry.iterdir())
+            if not all(sqlite_file(item) for item in inner):
+                return
+            removable_files.extend(inner)
+            removable_dirs.append(entry)
+        else:
+            return
+
+    for entry in removable_files:
+        entry.unlink()
+    for entry in removable_dirs:
+        entry.rmdir()
+    path.rmdir()
+
 def auto_checkpoint(project, revision):
     """Best-effort safety copy; never change the outcome of an already committed edit."""
     # Do not keep probing disk after each edit in a long-lived editor session.
@@ -135,20 +163,10 @@ def auto_checkpoint(project, revision):
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 return
-            # Remove only recognised Studio staging artifacts, never arbitrary
-            # contents placed inside a similarly named directory.
+            # Remove only recognised Studio staging artifacts. A crash
+            # during the inner online backup can leave its private subdirectory.
             for path in directory.glob(".studio-auto-stage-*"):
-                if not stat.S_ISDIR(path.lstat().st_mode):
-                    continue
-                entries = sorted(path.iterdir())
-                if all(
-                    entry.name in {DB, DB + "-journal", DB + "-wal", DB + "-shm"}
-                    and stat.S_ISREG(entry.lstat().st_mode)
-                    for entry in entries
-                ):
-                    for entry in entries:
-                        entry.unlink()
-                    path.rmdir()
+                _reap_auto_stage(path)
             previous = _managed(directory)
             # If earlier cleanup failed, don't publish another file until it works.
             _prune(directory, previous)

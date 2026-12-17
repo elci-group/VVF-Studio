@@ -25,4 +25,13 @@
     <div><dt>History</dt><dd><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> undo; add <kbd>Shift</kbd> to redo</dd></div>
   </dl>
   <div class="modal-actions"><button autofocus value="close">Close</button></div>
+</form></dialog>
+<dialog id="slip_dialog" aria-labelledby="slip_title"><form method="dialog">
+  <h1 id="slip_title">Slip V1 source frames</h1>
+  <p id="slip_context"></p>
+  <p>The timeline position and duration stay fixed. Linked audio follows the new source frames.</p>
+  <label>Shift by frames <input id="slip_delta" inputmode="numeric" autocomplete="off" aria-describedby="slip_bounds slip_result"></label>
+  <p id="slip_bounds"></p>
+  <p id="slip_result" aria-live="polite"></p>
+  <div class="modal-actions"><button value="cancel">Cancel</button><button id="slip_apply" value="apply" class="primary">Apply slip</button></div>
 </form></dialog></body></html>

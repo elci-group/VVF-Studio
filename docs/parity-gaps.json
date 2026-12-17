@@ -24,7 +24,7 @@
     "capability": "Atomic saves, autosave, undo, recovery, upgrade and rollback",
     "acceptance": "Kill or exhaust disk during every write phase; reopen last committed revision; migrate and restore versioned fixture projects without losing edits.",
     "status": "partial",
-    "evidence": "recovery_browser_trial.py",
+    "evidence": "docs/RECOVERY-FAULT-MATRIX.md",
     "owner": "Project integrity engineering"
   },
   {
@@ -134,7 +134,7 @@
     "capability": "Ripple, roll, slip, slide, trim, snapping and range edits",
     "acceptance": "Compare in/out points, gaps, transitions, linked tracks and undo/redo against golden edit decisions at sequence boundaries.",
     "status": "partial",
-    "evidence": "roll_trim_browser_trial.py",
+    "evidence": "slip_trim_browser_trial.py",
     "owner": "Editing engineering"
   },
   {

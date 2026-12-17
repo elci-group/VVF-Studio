@@ -73,7 +73,7 @@ function build(){
       e.type="button";e.textContent=n.text;e.style.backgroundColor=n.fill||"#22384c";
       if(n.fill==="#54e2c0"||n.fill==="#54E2C0")e.style.color="#071b1d";
       if(n.id.startsWith("nav_")&&n.id.slice(4)===view)e.setAttribute("aria-current","page");
-      if(n.id==="keyboard_help")e.setAttribute("aria-haspopup","dialog");
+      if(n.id==="keyboard_help"||n.id==="slip_edit")e.setAttribute("aria-haspopup","dialog");
       e.addEventListener("click",()=>act(n.id));
     }else if(n.kind==="input"){
       e.style.backgroundColor=n.fill||"#101c28";
@@ -368,13 +368,36 @@ function rollInfo(right){
          forward:Math.min(frameCount-left.out,right.out-right.in-1),
          at:right.at,right:right.index};
 }
+let slipDraft=null;
+function slipInfo(clip){
+ if(!clip||clip.group!=="base")return null;
+ const frames=state.assets.find(a=>a.id===clip.asset)?.video.count;
+ if(!frames)return null;
+ return {clip:clip.index,revision:state.revision,at:clip.at,start:clip.in,end:clip.out,
+     minimum:-clip.in,maximum:frames-clip.out,label:label(clip.asset)};
+}
+function readSlipDelta(){
+ const raw=$("slip_delta").value;
+ return /^-?[0-9]{1,10}$/.test(raw)?Number(raw):0;
+}
+function drawSlip(){
+ if(!slipDraft)return;
+ const d=slipDraft, delta=readSlipDelta(), count=d.end-d.start;
+ const allowed=delta!==0&&delta>=d.minimum&&delta<=d.maximum;
+ $("slip_apply").disabled=!allowed;
+ nodeText("slip_context",d.label+" · V1 timeline frames "+d.at+"–"+(d.at+count-1)+" inclusive");
+ nodeText("slip_bounds","Available shift: "+d.minimum+" to "+d.maximum+" frames. Negative uses earlier source footage.");
+ nodeText("slip_result",allowed?
+   "Source "+d.start+"–"+(d.end-1)+" → "+(d.start+delta)+"–"+(d.end-1+delta)+" inclusive · "+count+" frames":
+   "Choose a nonzero frame shift within the available source footage.");
+}
 function draw(){
  const a=state.assets.find(x=>x.id===assetId), c=selected(), t=c?c.in+tick-c.at:-1;
  const layer=c?.group==="layer", inClip=!!c&&t>=c.in&&t<c.out, inside=inClip&&t>c.in;
  const ss=sourceState(), job=state.jobs.at(-1);
  const marked=!!a&&ss.in!==null&&ss.out!==null&&ss.in<=ss.out;
  const range=ss ? "In "+(ss.in??"—")+" · Out "+(ss.out??"—")+(marked?" · "+(ss.out-ss.in+1)+" frames":"") : "No source range";
- const plan=editPlan(a,ss), canEdit=!!plan.source, roll=rollInfo(c);
+ const plan=editPlan(a,ss), canEdit=!!plan.source, roll=rollInfo(c), slip=slipInfo(c);
  const binding={
    project_name:state.project, revision:"REV "+String(state.revision).padStart(3,"0"),
    asset_audio_info:a?(a.audio?"Stereo PCM 48 kHz · follows V1":"Picture only · silence on V1"):"No source",
@@ -430,6 +453,7 @@ function draw(){
    source_previous:!!a&&ss.tick>0,source_next:!!a&&ss.tick<a.video.count-1,
    source_seek:!!a,source_mark_in:!!a,source_mark_out:!!a,source_clear_marks:!!ss&&(ss.in!==null||ss.out!==null),
    insert_range:canEdit,overwrite_range:canEdit,roll_back:(roll?.back||0)>0,roll_forward:(roll?.forward||0)>0,
+   slip_edit:!!slip&&(slip.minimum<0||slip.maximum>0),
    seek:state.frames>0,play_toggle:state.frames>0,split:inside&&!layer,trim_begin:inClip&&!layer,trim_end:inClip&&!layer,delete:!!c&&!layer,
    undo:state.undo,redo:state.redo,layer_next:ranges().some(c=>c.group==="layer"),place_layer:!!a,
    move_layer:!!layer,split_layer:inside&&layer,delete_layer:!!layer,
@@ -498,7 +522,7 @@ async function play(){
  }
  pause();draw();
 }
-async function act(id){
+async function act(id, payload){
  if(id.startsWith("nav_")){
    pause();browserRun++;const next=id.slice(4);if(!collection.nodes[next])return;
    view=next;build();$("nav_"+view)?.focus({preventScroll:true});
@@ -586,6 +610,20 @@ async function act(id){
                 in:id==="trim_begin"?t:c.in,out:id==="trim_end"?t+1:c.out};break;
      case "delete":case "delete_layer":command={op:c.group==="layer"?"delete-layer":"delete",...boundary};break;
      case "move_layer":command={op:"move-layer",layer:c.index,track,at:tick};break;
+     case "slip_edit":{
+       const draft=slipInfo(c);
+       if(!draft||(!draft.minimum&&!draft.maximum))throw Error("No source footage remains to slip this V1 clip.");
+       slipDraft=draft;
+       $("slip_delta").value=draft.maximum>0?"1":"-1";
+       $("slip_dialog").returnValue="";
+       drawSlip();
+       $("slip_dialog").showModal();
+       $("slip_delta").focus();
+       break;
+     }
+     case "slip_apply":
+       if(!payload||payload.revision!==state.revision)throw Error("The project changed. Select the clip and try the slip again.");
+       command={op:"slip",clip:payload.clip,delta:payload.delta};break;
      case "roll_back":case "roll_forward":{
        const roll=rollInfo(c),delta=id==="roll_back"?-1:1;
        if(!roll||(delta===-1?roll.back:roll.forward)<1)throw Error("No source handle in that direction.");
@@ -615,6 +653,9 @@ async function act(id){
      if(command.op==="roll"&&state.revision===committed.revision){
        const right=ranges().find(r=>r.group==="base"&&r.index===command.right);
        select(right);
+     }else if(command.op==="slip"&&state.revision===committed.revision){
+       // Retain the selected V1 clip and playhead, even under an upper layer.
+       select(ranges().find(r=>r.group==="base"&&r.index===command.clip),false);
      }else selectAt(tick);
      tell("Committed "+command.op.replaceAll("-"," ")+" · revision "+state.revision+".");
    }
@@ -627,6 +668,10 @@ async function act(id){
    if(rollControl&&document.activeElement===document.body){
      const restore=e&&!e.disabled?e:$(id==="roll_back"?"roll_forward":"roll_back");
      if(restore&&!restore.disabled)restore.focus({preventScroll:true});
+   }
+   if(id==="slip_apply"&&document.activeElement===document.body){
+     const control=$("slip_edit");
+     if(control&&!control.disabled)control.focus({preventScroll:true});
    }
    if(e?.disabled&&document.activeElement===document.body)$("nav_"+view)?.focus({preventScroll:true});
  }
@@ -660,8 +705,21 @@ $("import_dialog").addEventListener("close",async()=>{
  finally{pending=false;draw();}
 });
 $("keyboard_dialog").addEventListener("close",()=>{$("keyboard_help")?.focus({preventScroll:true});});
+$("slip_delta").addEventListener("input",drawSlip);
+$("slip_delta").addEventListener("keydown",event=>{
+ if(event.key!=="Enter"||event.isComposing)return;
+ event.preventDefault();
+ if(!$("slip_apply").disabled)$("slip_apply").click();
+});
+$("slip_dialog").addEventListener("close",()=>{
+ const draft=slipDraft, delta=readSlipDelta();
+ slipDraft=null;
+ if($("slip_dialog").returnValue==="apply"&&draft&&delta!==0&&delta>=draft.minimum&&delta<=draft.maximum)
+   void act("slip_apply",{...draft,delta});
+ else $("slip_edit")?.focus({preventScroll:true});
+});
 document.addEventListener("keydown",event=>{
- if(event.defaultPrevented||event.isComposing||view!=="edit"||$("import_dialog").open||$("keyboard_dialog").open)return;
+ if(event.defaultPrevented||event.isComposing||view!=="edit"||$("import_dialog").open||$("keyboard_dialog").open||$("slip_dialog").open)return;
  const target=event.target;
  if(target instanceof Element&&(target.closest("input,textarea,select")||target.isContentEditable))return;
  const inSource=target instanceof Element&&!!target.closest("#source_monitor_surface");
