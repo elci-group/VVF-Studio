@@ -16,7 +16,14 @@ function add(tag, text, parent, cssClass) {
     return item;
 }
 
+function offerAssets(assets) {
+    results.catalogPage = assets.map(({id, label}) => ({id, label}));
+    results.dispatchEvent(new Event("assetpage"));
+}
+
 async function load() {
+    // Drop old choices as soon as page filters or the cursor change.
+    offerAssets([]);
     const request = ++generation;
     pending?.abort();
     pending = new AbortController();
@@ -46,6 +53,7 @@ async function load() {
             add("p", audioNames[asset.audio_observation], row);
             add("code", asset.id, row, "asset-id");
         }
+        offerAssets(data.assets);
         nextAfter = data.next_after;
         status.textContent = data.assets.length
             ? `Page ${page + 1} · ${data.assets.length} result(s)` : "No matching assets.";
@@ -63,15 +71,17 @@ async function load() {
     }
 }
 
-function search() {
+function search(reset = false) {
     query = new URLSearchParams();
-    for (const [k,v] of new FormData(form)) if (String(v).trim()) query.set(k, String(v).trim());
+    if (!reset) {
+        for (const [k,v] of new FormData(form)) if (String(v).trim()) query.set(k, String(v).trim());
+    }
     starts = [null];
     page = 0;
     load();
 }
 form.addEventListener("submit", event => {event.preventDefault(); search();});
-form.addEventListener("reset", () => queueMicrotask(search));
+form.addEventListener("reset", () => search(true));
 previous.addEventListener("click", () => {if (page > 0) {page--; load();}});
 next.addEventListener("click", () => {
     if (nextAfter !== null) {

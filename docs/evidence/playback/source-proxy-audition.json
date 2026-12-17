@@ -1,0 +1,39 @@
+{
+  "scope": "Headless source-proxy audition: no Studio timeline playback, audio, display, or export",
+  "source_asset": "b0b174a1fe62fb2664beb5232bcca7a2440c3f9155d7f7c095ebd8d1fda6ca28",
+  "source_dimensions": [
+    3840,
+    2160
+  ],
+  "proxy_dimensions": [
+    640,
+    360
+  ],
+  "source_frames": 8,
+  "source_timebase": [
+    1,
+    60
+  ],
+  "proxy_bytes": 5529696,
+  "proxy_rgb8_sha256": "4751960bf5892277bc287505e3bf8010f8f0484be6e8044c9ff0181843da4ee8",
+  "native_conformance_import_s": 41.0077358260005,
+  "proxy_prepare_s": 22.366348006000408,
+  "proxy_open_and_verify_s": 0.06302229499942769,
+  "audition_build_s": 0.20991218800008937,
+  "independent_sample_ticks": [
+    0,
+    3,
+    7
+  ],
+  "local_index_seek_ms": [
+    0.27771000077336794,
+    0.6039909994797199,
+    0.4695130000982317
+  ],
+  "browser_png_seek_ms": [
+    1.7999999998137355,
+    23.299999999813735,
+    23.799999999813735
+  ],
+  "project_unchanged": true
+}

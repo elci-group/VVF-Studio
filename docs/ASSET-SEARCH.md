@@ -31,7 +31,9 @@ The project-local store holds up to 128 named filter definitions with stable IDs
 
 Saved searches reopen with the project. Studio's edit checkpoints protect the project's timeline database, not this separate saved-search store. Keep the .studio-catalog folder if you make a full project-folder backup and need saved searches carried forward.
 
-## Manual bins (CLI)
+## Manual bins
+
+Open **Manual bins** in the Media Catalogue. Create or choose a bin, search for your clip, choose it under **Asset from current search page**, and select **Add asset to bin**. New searches and pages clear the old candidate choice. The confirmation under **Remove from bin** drops only the reference.
 
 Manual bins store chosen IDs, not a saved filter. An asset can belong to more than one bin without creating another media file. Use the exact ID returned by `assets-search`:
 
@@ -48,7 +50,7 @@ Adding an asset verifies that it is registered in this project and that its sour
 
 A listed member is `present` (there is a safe picture path), `offline` (registered, but the picture is missing or unsafe), or `orphan` (its database registration is gone). Listing reports observations without rehashing media. Orphan members stay in the bin until removed. Repeated add does not duplicate a membership; removing a reference leaves the original alone.
 
-The first creation transaction adds catalogue schema v2 tables without changing saved searches. It stores a maximum of 128 bins, 1,000 members per bin, and 10,000 total memberships. Both features remain in the separate .studio-catalog folder. Manual bins have no browser controls yet, and broad asset metadata, markers, and subclips are still separate work.
+The first creation transaction adds catalogue schema v2 tables without changing saved searches. It stores a maximum of 128 bins, 1,000 members per bin, and 10,000 total memberships. Both features remain in the separate .studio-catalog folder. Broad asset metadata, markers, and subclips are still separate work. See the [Manual bins design and acceptance notes](MANUAL-BINS-UI.md).
 
 
 Run the browser flow against a real Goya build and Chromium (with Playwright available), using the 10,000-asset fixture:
@@ -62,4 +64,11 @@ Exercise persistence, query application, rename and removal in Chromium:
 
 ```sh
 GOYA_STUDIO_BIN=/path/to/goya-studio CHROMIUM=/path/to/chromium python3 collections_browser_trial.py
+```
+
+
+Exercise the opt-in manual-bin workflow in real Chromium:
+
+```sh
+GOYA_STUDIO_BIN=/path/to/goya-studio CHROMIUM=/path/to/chromium python3 manual_bins_browser_trial.py
 ```

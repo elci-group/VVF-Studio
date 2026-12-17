@@ -32,3 +32,15 @@ nav{display:flex;gap:.65rem;flex-wrap:wrap}
 #collection-confirm form{display:block;margin:0;border:0}
 #collection-confirm::backdrop{background:#071019b0}
 .confirm-actions{display:flex;gap:.65rem;flex-wrap:wrap}
+
+.manual-bins{padding:clamp(1rem,4vw,2rem);background:#202b37;border:1px solid #536372;border-radius:.85rem;margin-bottom:1rem}
+.manual-bins summary{cursor:pointer;font-size:1.2rem;font-weight:650;margin-bottom:.6rem}
+.bin-controls{display:flex;align-items:end;gap:.65rem;flex-wrap:wrap;margin:.6rem 0}
+.bin-controls label{flex:1 1 11rem}
+#bin-error{color:#ffb5a9}
+#bin-members{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr));gap:.6rem}
+#bin-members li{background:#17232e;border:1px solid #536372;border-radius:.45rem;min-width:0;padding:.6rem;overflow-wrap:anywhere}
+#bin-members p{margin:0}
+#bin-remove-confirm{max-width:min(36rem,calc(100% - 2rem));padding:0;background:#202b37;color:#eef4f7;border:1px solid #536372;border-radius:.85rem}
+#bin-remove-confirm form{display:block;margin:0;border:0}
+#bin-remove-confirm::backdrop{background:#071019b0}

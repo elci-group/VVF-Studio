@@ -7,6 +7,7 @@
 <title>Media catalogue | VVF Studio</title>
 <link rel="stylesheet" href="/asset-catalog.css">
 <script src="/asset-catalog.js" defer></script>
+<script src="/asset-catalog-bins.js" defer></script>
 </head>
 <body>
 <main>
@@ -53,6 +54,40 @@
 <p id="collection-remove-help"></p>
 <div class="confirm-actions">
 <button value="cancel" autofocus>Cancel</button><button value="remove">Remove saved search</button>
+</div>
+</form>
+</dialog>
+<details id="manual-bins" class="manual-bins">
+<summary>Manual bins</summary>
+<p>Keep a hand-picked list of existing assets. Adding verifies their source bytes; it never duplicates media.</p>
+<div class="bin-controls">
+<label for="bin-name">New bin name<input id="bin-name" type="text" maxlength="64" placeholder="e.g. Camera A selects" disabled></label>
+<button id="bin-create" type="button" disabled>Create bin</button>
+<label for="bin-picker">Manual bin<select id="bin-picker" aria-label="Manual bin" disabled>
+<option value="">Choose a manual bin</option></select></label>
+<button id="bin-refresh" type="button" disabled>Refresh bins</button>
+</div>
+<div class="bin-controls">
+<label for="bin-source">Asset from current search page<select id="bin-source" aria-label="Asset from current search page" disabled>
+<option value="">Choose an asset from this page</option></select></label>
+<button id="bin-add" type="button" disabled>Add asset to bin</button>
+</div>
+<p id="bin-status" role="status" aria-live="polite"></p>
+<p id="bin-error" role="alert"></p>
+<h3 id="bin-members-title">Bin members</h3>
+<p id="bin-member-status" role="status" aria-live="polite">Choose a bin to see its assets.</p>
+<ul id="bin-members" aria-labelledby="bin-members-title"></ul>
+<nav aria-label="Bin member pages">
+<button id="bin-prev" type="button" disabled>Previous members</button>
+<button id="bin-next" type="button" disabled>Next members</button>
+</nav>
+</details>
+<dialog id="bin-remove-confirm" aria-labelledby="bin-confirm-title">
+<form method="dialog">
+<h2 id="bin-confirm-title">Remove from this bin?</h2>
+<p id="bin-confirm-description"></p>
+<div class="confirm-actions">
+<button value="cancel" autofocus>Cancel</button><button value="remove">Remove reference</button>
 </div>
 </form>
 </dialog>

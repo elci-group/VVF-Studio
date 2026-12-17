@@ -422,6 +422,7 @@ def make_server(work, collection, port, *, recovery_only=False):
     from studio_recovery_ui import RecoveryWorkspace
 
     recovery = work if recovery_only else RecoveryWorkspace(work.root)
+    bin_slot = threading.BoundedSemaphore(1)
     token=secrets.token_urlsafe(32)
     class Handler(BaseHTTPRequestHandler):
         server_version="VVFStudioLocal"
@@ -514,9 +515,29 @@ def make_server(work, collection, port, *, recovery_only=False):
                     html=(ROOT/"asset-catalog.html").read_text().replace("STUDIO_SESSION_TOKEN",token)
                     self.reply(200,html.encode(),"text/html; charset=utf-8",
                                {"Set-Cookie":f"{self.cookie_name()}={token}; HttpOnly; SameSite=Strict; Path=/"})
-                elif parsed.path in {"/asset-catalog.js","/asset-catalog.css"}:
+                elif parsed.path in {"/asset-catalog.js","/asset-catalog.css","/asset-catalog-bins.js"}:
                     self.reply(200,(ROOT/parsed.path[1:]).read_bytes(),
                                "text/javascript" if parsed.path.endswith(".js") else "text/css")
+                elif parsed.path in {"/asset-bins","/asset-bin-members"}:
+                    import sqlite3
+                    from studio_catalog_bins import bin_members, list_bins
+
+                    self.allowed(True)
+                    try:
+                        if parsed.path == "/asset-bins":
+                            require(not parsed.query, "Unexpected manual bin query")
+                            result = {"bins": list_bins(work.root)}
+                        else:
+                            values = parse_qs(parsed.query, max_num_fields=3, keep_blank_values=True, strict_parsing=True)
+                            require("id" in values and set(values) <= {"id", "after", "limit"}
+                                    and all(len(items) == 1 for items in values.values()), "Invalid bin member query")
+                            limit = values.get("limit", ["25"])[0]
+                            require(re.fullmatch(r"[0-9]{1,3}", limit), "Bin page size must be an integer")
+                            result = bin_members(work.root, values["id"][0], after=values.get("after", [None])[0],
+                                                 limit=int(limit))
+                    except (OSError, sqlite3.Error) as error:
+                        raise StudioError("Manual bins are not readable. Check the project and file permissions.") from error
+                    self.reply(200, result)
                 elif parsed.path == "/asset-collections":
                     import sqlite3
                     from studio_catalog_collections import list_collections
@@ -601,6 +622,19 @@ def make_server(work, collection, port, *, recovery_only=False):
                 if self.path == "/recovery-restore":
                     self.reply(200,recovery.restore(self.read_json()))
                 elif recovery_only: self.reply(404,{"error":"Unknown recovery route"})
+                elif self.path == "/asset-bins":
+                    import sqlite3
+                    from studio_catalog_bins import change_bin
+
+                    body = self.read_json()
+                    require(bin_slot.acquire(blocking=False), "Manual bins are busy verifying an asset. Try again.")
+                    try:
+                        result = change_bin(work.root, body)
+                    except (OSError, sqlite3.Error) as error:
+                        raise StudioError("Manual bin change failed. Check source files, permissions and free space.") from error
+                    finally:
+                        bin_slot.release()
+                    self.reply(200, result)
                 elif self.path == "/asset-collections":
                     import sqlite3
                     from studio_catalog_collections import change_collection
