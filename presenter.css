@@ -71,13 +71,14 @@ button.edit-drag-action small{font-size:10px;font-weight:600;opacity:.82}
 .timeline-snap-guide[data-edit-mode][data-valid=false] span{background:#713c46;color:#fff}
 
 #timeline_markers[hidden]{display:none}
-#marker_dialog{width:min(540px,calc(100vw - 32px));max-width:540px;max-height:calc(100vh - 32px);overflow:auto}
-#marker_dialog .marker-scroll{max-height:min(320px,40vh);overflow:auto}
-#marker_list{list-style:none;padding:0;margin:0}
+#marker_dialog{padding:0;max-width:calc(100vw - 18px);max-height:calc(100vh - 18px);overflow:auto}
+#marker_form {position:relative;width:min(var(--marker-width),calc(100vw - 24px));min-width:284px}
+#marker_form > * {position:absolute;box-sizing:border-box;margin:0;overflow-wrap:anywhere}
+#marker_form > p {line-height:1.35;overflow:auto}
+#marker_form > label {margin:0}
+#marker_list{list-style:none;padding:0 6px;overflow:auto}
 #marker_list li{display:flex;align-items:start;gap:8px;margin:6px 0}
 #marker_list li button:first-child{flex:1;min-width:0;overflow-wrap:anywhere;white-space:normal;text-align:left}
-#marker_form label{margin-bottom:5px}
-#marker_label{max-width:100%;margin-bottom:12px}
 
 /* Shared modal behavior. GScene supplies each trim control's geometry. */
 #slip_dialog {padding:0;max-width:calc(100vw - 18px);max-height:calc(100vh - 18px);overflow:auto}

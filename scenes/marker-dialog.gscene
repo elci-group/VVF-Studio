@@ -1,0 +1,20 @@
+// V3 marker editing. Browser repeats the two row-template buttons per marker.
+@ontology studio_marker_dialog {
+  @state { command: text = "" session; }
+  @cell marker_panel { extent: (520, 505, 0); fill: #142232
+    @cell marker_title { position: (20, 18, 0); extent: (480, 32, 0); text: "Timeline markers"; text-size: 23; fill: #EFF4FA }
+    @cell marker_intro { position: (20, 57, 0); extent: (480, 74, 0); text: "Markers stay on absolute Program frames when you edit. Adding or removing one can be undone."; text-size: 14; fill: #DCE7F2 }
+    @cell marker_status { position: (20, 137, 0); extent: (480, 46, 0); text-size: 13; fill: #BAC9D9 }
+    @cell marker_list { position: (20, 188, 0); extent: (480, 160, 0); fill: #101B28; @iden { label: "Program markers"; } }
+    @cell marker_field_label { position: (20, 358, 0); extent: (480, 22, 0); text: "New marker label"; text-size: 14; fill: #DCE7F2 }
+    @input marker_label { position: (20, 386, 0); extent: (280, 42, 0); text: ""; text-size: 15; @iden { label: "New marker label"; } }
+    @button marker_add { position: (310, 386, 0); extent: (190, 42, 0); text: "Add marker"; text-size: 14; fill: #54E2C0 }
+    @button marker_close { position: (372, 444, 0); extent: (128, 40, 0); text: "Close"; text-size: 14; fill: #24384B }
+    @button marker_row_seek { position: (27, 195, 0); extent: (323, 33, 0); text: "Go to Program frame"; text-size: 13; fill: #24384B }
+    @button marker_row_remove { position: (369, 195, 0); extent: (124, 33, 0); text: "Remove"; text-size: 13; fill: #24384B }
+  }
+  @interaction add { id: "studio.marker.add"; trigger: button.marker_add.activate; class: D1; state { write command: text; } input { } set command = "marker_add"; }
+  @interaction close_dialog { id: "studio.marker.close"; trigger: button.marker_close.activate; class: D1; state { write command: text; } input { } set command = "marker_close"; }
+  @interaction seek { id: "studio.marker.seek"; trigger: button.marker_row_seek.activate; class: D1; state { write command: text; } input { } set command = "marker_seek"; }
+  @interaction remove { id: "studio.marker.remove"; trigger: button.marker_row_remove.activate; class: D1; state { write command: text; } input { } set command = "marker_remove"; }
+}

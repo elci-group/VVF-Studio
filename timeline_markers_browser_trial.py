@@ -134,7 +134,16 @@ async def run():
                     assert (await state())["graph"]==removed["graph"]
                     await page.keyboard.press("Escape")
                     await expect(marker).to_be_focused()
+                    await page.set_viewport_size({"width": 390, "height": 760})
+                    await marker.click()
+                    await expect(dlg).to_be_visible()
+                    bounds = await dlg.bounding_box()
+                    assert bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= 390
+                    await dlg.get_by_role("button", name="Close", exact=True).click()
+                    await expect(dlg).to_be_hidden()
+                    await expect(marker).to_be_focused()
                     latest=await state()
+                    assert latest["revision"]==removed["revision"]+2
                     assert work.frame(latest["revision"],4)==before_png
                     assert hashlib.sha256(source.read_bytes()).hexdigest()==digest
                     assert not errors,errors

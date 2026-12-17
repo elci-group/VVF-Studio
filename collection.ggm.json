@@ -9,6 +9,11 @@
     "deliver": "scenes/deliver.gscene",
     "operations": "scenes/operations.gscene"
   },
+  "marker_dialog": {
+    "width": 520,
+    "height": 505,
+    "scene": "scenes/marker-dialog.gscene"
+  },
   "trim_dialogs": {
     "width": 480,
     "height": 412,

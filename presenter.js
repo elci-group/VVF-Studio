@@ -1097,21 +1097,59 @@ $("slip_dialog").addEventListener("close",()=>{
 });
 // Only this modal handles marker changes; no editing shortcut leaks through it.
 let markerDraft=null,markerBusy=false;
+function buildMarkerDialog(){
+ const {width,height,nodes}=collection.marker_dialog;
+ const form=$("marker_form");
+ form.style.setProperty("--marker-width",width+"px");
+ form.style.height=height+"px";
+ const backdrop=nodes.find(n=>n.id==="marker_panel");
+ form.style.backgroundColor=backdrop.fill;
+ for(const n of nodes){
+   if(n===backdrop||n.id.startsWith("marker_row_"))continue;
+   const tag=n.kind==="input"?"input":n.kind==="button"?"button":
+     n.id==="marker_title"?"h1":n.id==="marker_list"?"ul":n.id==="marker_field_label"?"label":"p";
+   const e=document.createElement(tag);
+   e.id=n.id;
+   Object.assign(e.style,{left:n.x/width*100+"%",top:n.y+"px",width:n.w/width*100+"%",
+       height:n.h+"px",fontSize:n.size+"px"});
+   if(n.label)e.setAttribute("aria-label",n.label);
+   if(n.kind==="input"){
+     e.maxLength=256;e.autocomplete="off";e.required=true;e.autofocus=true;e.placeholder=n.text;
+   }else{
+     e.textContent=n.text;
+     if(n.kind==="button"){
+       e.type="submit";e.value=n.action;e.style.backgroundColor=n.fill;
+       e.formNoValidate=n.action==="marker_close";
+       if(n.action==="marker_add"){e.className="primary";e.dataset.defaultText=n.text;}
+     }else if(n.id==="marker_list")e.style.backgroundColor=n.fill;
+     else e.style.color=n.fill;
+   }
+   if(n.id==="marker_field_label")e.htmlFor="marker_label";
+   if(n.id==="marker_status")e.setAttribute("role","status");
+   form.append(e);
+ }
+}
 function fillMarkerDialog(message=""){
  const draft=state.timeline_markers?{revision:state.revision,digest:state.timeline_markers.before_sha256,
    frame:tick,frames:state.frames,rows:state.graph.markers||[]}:null;
  markerDraft=draft;
  const list=$("marker_list");
+ const rowId=id=>collection.marker_dialog.nodes.find(n=>n.id===id);
+ const seek=rowId("marker_row_seek"), removeStyle=rowId("marker_row_remove");
  list.replaceChildren();
  for(const marker of draft?.rows||[]){
    const li=document.createElement("li"), go=document.createElement("button"), remove=document.createElement("button");
    go.type=remove.type="button";
    go.textContent=marker.label+" · F"+marker.frame;
-   go.title="Go to Program frame "+marker.frame;
-   remove.textContent="Remove";
-   remove.setAttribute("aria-label","Remove "+marker.label+" at frame "+marker.frame);
+   go.title=seek.text+" "+marker.frame;
+   remove.textContent=removeStyle.text;
+   remove.setAttribute("aria-label",removeStyle.text+" "+marker.label+" at frame "+marker.frame);
+   for(const [button,n] of [[go,seek],[remove,removeStyle]]){
+     button.style.backgroundColor=n.fill;button.style.fontSize=n.size+"px";
+     button.value=n.action;
+   }
    go.addEventListener("click",async()=>{
-     if(markerBusy)return;
+     if(markerBusy||go.value!=="marker_seek")return;
      markerBusy=true;
      // A second tab may have removed or changed the marker.
      try{
@@ -1124,14 +1162,16 @@ function fillMarkerDialog(message=""){
      }catch(e){nodeText("marker_status",e.message);}
      finally{markerBusy=false;}
    });
-   remove.addEventListener("click",()=>void saveMarkerList(draft,draft.rows.filter(x=>x.id!==marker.id)));
+   remove.addEventListener("click",()=>{
+     if(remove.value==="marker_remove")void saveMarkerList(draft,draft.rows.filter(x=>x.id!==marker.id));
+   });
    li.append(go,remove); list.append(li);
  }
  const canAdd=draft&&draft.frame<draft.frames&&draft.rows.length<512;
  $("marker_add").disabled=!canAdd;
  $("marker_label").disabled=!canAdd;
  if(canAdd)$("marker_add").textContent="Add at frame "+draft.frame;
- else $("marker_add").textContent="Add marker";
+ else $("marker_add").textContent=$("marker_add").dataset.defaultText;
  nodeText("marker_status",message||(!draft?"Markers are not available in this project.":
    draft.rows.length===512?"Marker limit reached. Remove an existing marker to add another.":
    draft.frame>=draft.frames?"Seek to a picture frame to add a marker.":draft.rows.length?
@@ -1157,13 +1197,16 @@ async function saveMarkerList(draft,rows){
    if(modal.open)fillMarkerDialog(message);
  }finally{
    markerBusy=false;
-   modal.querySelectorAll(".modal-actions button").forEach(e=>e.disabled=false);
+   $("marker_close").disabled=false;
    draw();
-   if(modal.open)($("marker_label").disabled?modal.querySelector(".modal-actions button"):$("marker_label")).focus();
+   if(modal.open)($("marker_label").disabled?$("marker_close"):$("marker_label")).focus();
  }
 }
 $("marker_form").addEventListener("submit",event=>{
  event.preventDefault();
+ if(markerBusy)return;
+ if(event.submitter?.value==="marker_close"){$("marker_dialog").close();return;}
+ if(event.submitter?.value!=="marker_add")return;
  const label=$("marker_label").value.trim();
  if(!label||/[\p{C}]/u.test(label)||new TextEncoder().encode(label).length>256){
    nodeText("marker_status","Enter a plain-text label of at most 256 UTF-8 bytes.");return;
@@ -1199,6 +1242,6 @@ document.addEventListener("keydown",event=>{
  if(Object.hasOwn(keys,key)){event.preventDefault();act(keys[key]);}
 });
 (async()=>{
- try{collection=await fetchJSON("/collection");view=collection.start;await refresh();build();document.body.dataset.ready="true";}
+ try{collection=await fetchJSON("/collection");view=collection.start;buildMarkerDialog();await refresh();build();document.body.dataset.ready="true";}
  catch(e){scene.textContent="Studio could not open the project: "+e.message;}
 })();

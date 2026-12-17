@@ -91,3 +91,23 @@ trial still exported six exactly matched frames. Test commands:
 `python3 slip_trim_browser_trial.py`, `python3 slide_trim_browser_trial.py`,
 and `python3 gscene_rewrite_browser_trial.py`. The dialog is still presented
 by the browser. This does not close ST-004.
+
+### Timeline marker workflow
+
+The opt-in V3 [marker dialog](../scenes/marker-dialog.gscene) now owns its
+layout, labels, and Add, Seek, Remove and Close bindings. Goya compiles all
+four actions; the host refuses mismatched actions and never passes a scene
+string to the project journal as an operation. The browser repeats a pair
+of compiled controls per row and supplies the selected marker ID and active
+revision. It still handles DOM focus, scrolling and the live marker list.
+
+Acceptance: use the actual marker and main editor browser trials. Existing
+projects must keep markers hidden; changes belong only to marker metadata,
+stale operations must refresh without committing, and Add/Seek/Remove,
+undo/redo and closing an empty form must keep native picture bytes intact.
+
+The Goya+Chromium marker trial passed: the V1/V2 control stays hidden,
+revision conflicts reject marker writes and refresh the list, edits and
+undo/redo leave the reference frame unchanged, and the GScene Close action
+works with an empty label at 390 px. The independent six-frame VVF export
+also matched again. Native display qualification is still open.

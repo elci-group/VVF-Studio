@@ -92,7 +92,20 @@ def load_collection(root=ROOT, goya=None):
                 {"slip_cancel": "trim_cancel", "slip_apply": f"trim_apply_{kind}"},
                 f"{kind}: trim scene cannot select a different host action")
         dialog_nodes[kind] = nodes
-    return {**config, "nodes": names, "trim_dialogs": {**modals, "nodes": dialog_nodes}}
+    marker = config["marker_dialog"]
+    require(marker["scene"] == "scenes/marker-dialog.gscene", "Unexpected marker dialog path")
+    marker_nodes = compile_scene(goya, root / marker["scene"], marker["width"], marker["height"])
+    marker_actions = {"marker_add": "marker_add", "marker_close": "marker_close",
+                      "marker_row_seek": "marker_seek", "marker_row_remove": "marker_remove"}
+    marker_slots = dict.fromkeys(("marker_panel", "marker_title", "marker_intro", "marker_status",
+                                 "marker_list", "marker_field_label"), "cell")
+    marker_slots.update({k: "button" for k in marker_actions}, marker_label="input")
+    require(len(marker_nodes) == len(marker_slots)
+            and {n["id"]: n["kind"] for n in marker_nodes} == marker_slots
+            and {n["id"]: n["action"] for n in marker_nodes if n["kind"] == "button"} == marker_actions,
+            "Marker scene has an invalid control or capability")
+    return {**config, "nodes": names, "trim_dialogs": {**modals, "nodes": dialog_nodes},
+            "marker_dialog": {**marker, "nodes": marker_nodes}}
 
 
 def filename(value):

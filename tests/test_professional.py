@@ -83,6 +83,21 @@ class ProTests(unittest.TestCase):
                 with self.assertRaisesRegex(StudioError, "different host action"):
                     load_collection(root=isolated, goya=os.environ["GOYA_STUDIO_BIN"])
 
+    def test_marker_scene_cannot_bind_non_marker_action(self):
+        import shutil
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as d:
+            isolated = Path(d)
+            shutil.copy(root / "collection.ggm.json", isolated)
+            shutil.copytree(root / "scenes", isolated / "scenes")
+            scene = isolated / "scenes/marker-dialog.gscene"
+            original = scene.read_text()
+            for command in ("marker_remove", "delete"):
+                scene.write_text(original.replace('set command = "marker_add"',
+                                                f'set command = "{command}"'))
+                with self.assertRaisesRegex(StudioError, "invalid control or capability"):
+                    load_collection(root=isolated, goya=os.environ["GOYA_STUDIO_BIN"])
+
     def test_path_policy(self):
         for q in ('../../master.vvf','file:///v.vvf','/v.vvf','x.vvf\n','x..vvf','.bin','a/b.vvf'):
             with self.assertRaises(StudioError): filename(q)
