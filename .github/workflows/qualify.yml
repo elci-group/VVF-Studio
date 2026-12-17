@@ -1,0 +1,32 @@
+name: Studio qualification
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install media and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg build-essential pkg-config cmake libasound2-dev libwayland-dev libxkbcommon-dev libfontconfig1-dev
+      - name: Build pinned VVF and Goya
+        run: sh tools/build-deps.sh
+      - name: Verify GScene, native VVF, audio and delivery
+        env:
+          VVF_STUDIO_TEST_VVF: ${{ github.workspace }}/.studio-deps/target-vvf/release/vvf
+          GOYA_STUDIO_BIN: ${{ github.workspace }}/.studio-deps/target-goya/release/goya-studio
+        run: |
+          test -x "$VVF_STUDIO_TEST_VVF"
+          test -x "$GOYA_STUDIO_BIN"
+          python mnle/validate.py
+          python professional.py --check --goya "$GOYA_STUDIO_BIN"
+          python -m unittest discover -s tests -v

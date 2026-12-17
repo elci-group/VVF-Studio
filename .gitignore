@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+.studio-deps/
+.venv/
+evidence/
+*.sqlite3
+*.sqlite3-*

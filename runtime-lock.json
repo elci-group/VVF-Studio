@@ -1,0 +1,14 @@
+{
+  "goya": {
+    "url": "https://github.com/elci-group/goya.git",
+    "rev": "014a65ebbf3a99fb438141a2ee123cb99b5b6042",
+    "package": "goya-studio",
+    "binary": "goya-studio"
+  },
+  "vvf": {
+    "url": "https://github.com/elci-group/vvf.git",
+    "rev": "d2952b888ff1514dff94440f4a8607f3b94240ad",
+    "package": "vvf-cli",
+    "binary": "vvf"
+  }
+}
