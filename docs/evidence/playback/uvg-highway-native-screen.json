@@ -1,0 +1,196 @@
+{
+  "scope": "Native decoder process only; no Studio, proxy, audio or presentation",
+  "encoded_bytes": 68425900,
+  "video": {
+    "width": 3840,
+    "height": 2160,
+    "num": 1,
+    "den": 60,
+    "count": 8
+  },
+  "cpu_affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "cases": [
+    {
+      "window_frames": 4,
+      "workers": 2,
+      "timed": [
+        {
+          "first_frame_sec": 9.972479051999926,
+          "first_frame_decoder_rss_kib": 101540,
+          "decoder_sampled_hwm_kib": 126032,
+          "decoder_rss_samples": 1875,
+          "last_frame_sec": 20.258802765999917,
+          "total_process_sec": 20.261842099000205,
+          "decoder_rchar_mid": 136867991,
+          "decoder_rchar_last_before_exit": 136867991,
+          "decoded_tile_frames": 112,
+          "decode_stage_telemetry": null,
+          "rgb8_sha256": null
+        }
+      ],
+      "median_total_sec": 20.261842099000205,
+      "median_first_frame_sec": 9.972479051999926,
+      "untimed_independent_audit": {
+        "first_frame_sec": 9.929786522000086,
+        "first_frame_decoder_rss_kib": 100868,
+        "decoder_sampled_hwm_kib": 126972,
+        "decoder_rss_samples": 1785,
+        "last_frame_sec": 19.27274315900013,
+        "total_process_sec": 19.272890836999977,
+        "decoder_rchar_mid": 136867991,
+        "decoder_rchar_last_before_exit": null,
+        "decoded_tile_frames": 112,
+        "decode_stage_telemetry": [
+          {
+            "type": "summary",
+            "phase": 3,
+            "operation": "decode",
+            "count": 2,
+            "successes": 2,
+            "inclusive_elapsed_ns": 18822134751
+          }
+        ],
+        "rgb8_sha256": "eeb8bd856892b7c7cd0638d7fee6c5c9daff94fd5a4a83d46284e8107af4a329"
+      }
+    },
+    {
+      "window_frames": 4,
+      "workers": 4,
+      "timed": [
+        {
+          "first_frame_sec": 5.5383122879998155,
+          "first_frame_decoder_rss_kib": 98740,
+          "decoder_sampled_hwm_kib": 150888,
+          "decoder_rss_samples": 1022,
+          "last_frame_sec": 11.163905441000225,
+          "total_process_sec": 11.178912716000013,
+          "decoder_rchar_mid": 136867991,
+          "decoder_rchar_last_before_exit": 136867991,
+          "decoded_tile_frames": 112,
+          "decode_stage_telemetry": null,
+          "rgb8_sha256": null
+        }
+      ],
+      "median_total_sec": 11.178912716000013,
+      "median_first_frame_sec": 5.5383122879998155,
+      "untimed_independent_audit": {
+        "first_frame_sec": 5.24251091799988,
+        "first_frame_decoder_rss_kib": 79548,
+        "decoder_sampled_hwm_kib": 152524,
+        "decoder_rss_samples": 1009,
+        "last_frame_sec": 11.005477676000282,
+        "total_process_sec": 11.005665032000252,
+        "decoder_rchar_mid": 136867991,
+        "decoder_rchar_last_before_exit": null,
+        "decoded_tile_frames": 112,
+        "decode_stage_telemetry": [
+          {
+            "type": "summary",
+            "phase": 3,
+            "operation": "decode",
+            "count": 2,
+            "successes": 2,
+            "inclusive_elapsed_ns": 10374300785
+          }
+        ],
+        "rgb8_sha256": "eeb8bd856892b7c7cd0638d7fee6c5c9daff94fd5a4a83d46284e8107af4a329"
+      }
+    },
+    {
+      "window_frames": 8,
+      "workers": 2,
+      "timed": [
+        {
+          "first_frame_sec": 10.507588215999931,
+          "first_frame_decoder_rss_kib": 193960,
+          "decoder_sampled_hwm_kib": 222468,
+          "decoder_rss_samples": 1000,
+          "last_frame_sec": 10.680854394999642,
+          "total_process_sec": 10.684389829999873,
+          "decoder_rchar_mid": 68443235,
+          "decoder_rchar_last_before_exit": 68443235,
+          "decoded_tile_frames": 112,
+          "decode_stage_telemetry": null,
+          "rgb8_sha256": null
+        }
+      ],
+      "median_total_sec": 10.684389829999873,
+      "median_first_frame_sec": 10.507588215999931,
+      "untimed_independent_audit": {
+        "first_frame_sec": 11.383129395000196,
+        "first_frame_decoder_rss_kib": 201256,
+        "decoder_sampled_hwm_kib": 222616,
+        "decoder_rss_samples": 1085,
+        "last_frame_sec": 12.07776642600038,
+        "total_process_sec": 12.077911871000197,
+        "decoder_rchar_mid": 68443235,
+        "decoder_rchar_last_before_exit": null,
+        "decoded_tile_frames": 112,
+        "decode_stage_telemetry": [
+          {
+            "type": "summary",
+            "phase": 3,
+            "operation": "decode",
+            "count": 1,
+            "successes": 1,
+            "inclusive_elapsed_ns": 11334724357
+          }
+        ],
+        "rgb8_sha256": "eeb8bd856892b7c7cd0638d7fee6c5c9daff94fd5a4a83d46284e8107af4a329"
+      }
+    },
+    {
+      "window_frames": 8,
+      "workers": 4,
+      "timed": [
+        {
+          "first_frame_sec": 5.0860706200001005,
+          "first_frame_decoder_rss_kib": 200628,
+          "decoder_sampled_hwm_kib": 236248,
+          "decoder_rss_samples": 493,
+          "last_frame_sec": 5.219493602000057,
+          "total_process_sec": 5.222558358000242,
+          "decoder_rchar_mid": 68443235,
+          "decoder_rchar_last_before_exit": 68443235,
+          "decoded_tile_frames": 112,
+          "decode_stage_telemetry": null,
+          "rgb8_sha256": null
+        }
+      ],
+      "median_total_sec": 5.222558358000242,
+      "median_first_frame_sec": 5.0860706200001005,
+      "untimed_independent_audit": {
+        "first_frame_sec": 5.642901508999785,
+        "first_frame_decoder_rss_kib": 199328,
+        "decoder_sampled_hwm_kib": 237168,
+        "decoder_rss_samples": 561,
+        "last_frame_sec": 6.016677664999861,
+        "total_process_sec": 6.017123662999893,
+        "decoder_rchar_mid": 68443235,
+        "decoder_rchar_last_before_exit": null,
+        "decoded_tile_frames": 112,
+        "decode_stage_telemetry": [
+          {
+            "type": "summary",
+            "phase": 3,
+            "operation": "decode",
+            "count": 1,
+            "successes": 1,
+            "inclusive_elapsed_ns": 5603005988
+          }
+        ],
+        "rgb8_sha256": "eeb8bd856892b7c7cd0638d7fee6c5c9daff94fd5a4a83d46284e8107af4a329"
+      }
+    }
+  ]
+}

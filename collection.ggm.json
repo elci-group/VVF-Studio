@@ -13,6 +13,7 @@
     "library": [
       "asset_list",
       "import_local",
+      "asset_catalog",
       "asset_audio_info"
     ],
     "edit": [
@@ -62,6 +63,7 @@
     "nav_deliver",
     "nav_operations",
     "import_local",
+    "asset_catalog",
     "asset_previous",
     "asset_next",
     "append",

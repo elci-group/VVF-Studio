@@ -734,6 +734,15 @@ def main(argv=None):
     sub.add_parser("init")
     sub.add_parser("state")
     sub.add_parser("assets")
+    search = sub.add_parser("assets-search", help="Find local assets without opening the editing journal")
+    search.add_argument("--query", default="", help="Case-folded label substring or asset ID prefix")
+    search.add_argument("--representation", choices=("rgbv", "vvf", "offline", "unsafe"))
+    search.add_argument("--audio", choices=("sidecar", "absent", "suspect"),
+                        help="Observed PCM sidecar state; not a media verification")
+    search.add_argument("--width", type=int)
+    search.add_argument("--height", type=int)
+    search.add_argument("--after", help="Exclusive stable asset ID cursor from next_after")
+    search.add_argument("--limit", type=int, default=50)
     sub.add_parser("checkpoints", help="List automatic recovery files without opening the project database")
     backup = sub.add_parser("checkpoint", help="Save a committed edit and undo history, without media")
     backup.add_argument("path", type=Path)
@@ -793,6 +802,13 @@ def main(argv=None):
         from studio_recovery import recover
         # The original database may be damaged or gone; only its media is read.
         print(json.dumps(recover(args.project / "assets", args.checkpoint, args.target), sort_keys=True))
+        return 0
+    if args.action == "assets-search":
+        from studio_asset_search import asset_search
+        result = asset_search(args.project, query=args.query, representation=args.representation,
+                              audio=args.audio, width=args.width, height=args.height,
+                              after=args.after, limit=args.limit)
+        print(json.dumps(result, sort_keys=True))
         return 0
     project = Project(args.project, create=args.action == "init", vvf=getattr(args,"vvf",None))
     try:

@@ -156,3 +156,17 @@ frame stepping, direct frame entry and clip selection remain exact.
 
 Run `python timeline_snap_browser_trial.py` with the same `GOYA_STUDIO_BIN`
 and `CHROMIUM` settings as for the keyboard trial.
+
+### Snap an Insert or Overwrite to an edit point
+
+Mark your source range, then drag **Insert on V1** or **Overwrite on V1**
+onto the frame ruler. Studio previews the exact destination using the same
+nearest-boundary snapping as scrub. Dropping on a valid ruler position
+commits one edit at the guide frame. The project revision and source range
+are captured when you start the drag; an intervening edit is rejected
+instead of placing material at an unintended position. Use **Shift** to
+bypass, **Escape** to cancel, or drop away from the ruler. A normal click
+on either button still edits at the current Program playhead.
+
+Run `python edit_snap_browser_trial.py` with the same
+`GOYA_STUDIO_BIN` and `CHROMIUM` settings as for the keyboard trial.

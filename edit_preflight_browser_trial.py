@@ -68,7 +68,7 @@ async def run():
                 await expect(impact).to_have_text("V1 destination · frames 7–9 inclusive")
                 await expect(insert).to_be_enabled()
                 await expect(overwrite).to_be_enabled()
-                await expect(insert).to_have_attribute("aria-describedby", "destination_detail insert_effect")
+                await expect(insert).to_have_attribute("aria-describedby", "destination_detail insert_effect edit_drag_hint")
                 await expect(page.locator("#insert_effect")).to_have_text(
                     "Adds 3 frames · V1 8 → 11 · Upper clips: 1 shift · 1 split")
                 await expect(page.locator("#overwrite_effect")).to_have_text(

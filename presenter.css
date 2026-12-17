@@ -64,3 +64,8 @@ dialog label.check{display:flex;gap:8px;align-items:center} .modal-actions{displ
 .timeline-snap-guide[data-snapped=true]{border-left:2px solid #fff3ac}
 .timeline-snap-guide[data-snapped=true] span{background:#fff3ac;color:#18212b}
 button#snap_toggle[aria-pressed=true]{color:var(--accent);border-color:#3a776c}
+
+button.edit-drag-action{display:grid;align-content:center;line-height:1.04;gap:3px;touch-action:none;user-select:none;cursor:grab}
+button.edit-drag-action small{font-size:10px;font-weight:600;opacity:.82}
+.timeline-snap-guide[data-edit-mode][data-valid=false]{border-left:2px solid #f99191}
+.timeline-snap-guide[data-edit-mode][data-valid=false] span{background:#713c46;color:#fff}

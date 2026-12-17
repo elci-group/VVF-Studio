@@ -112,8 +112,15 @@ function build(){
     }
     if(n.id==="destination_detail")e.setAttribute("aria-live","polite");
     if(n.id==="roll_back"||n.id==="roll_forward")e.setAttribute("aria-describedby","roll_detail");
-    if(n.id==="insert_range"||n.id==="overwrite_range")
-      e.setAttribute("aria-describedby","destination_detail "+(n.id==="insert_range"?"insert_effect":"overwrite_effect"));
+    if(n.id==="insert_range"||n.id==="overwrite_range"){
+      e.setAttribute("aria-describedby","destination_detail "+(n.id==="insert_range"?"insert_effect":"overwrite_effect")+" edit_drag_hint");
+      e.setAttribute("aria-label",n.text);
+      e.classList.add("edit-drag-action");
+      const title=document.createElement("span"),hint=document.createElement("small");
+      title.textContent=n.text;hint.textContent="Click or drag to ruler";
+      e.replaceChildren(title,hint);
+      setupEditDrag(e,n.id);
+    }
     scene.append(e);
   }
   for(const id of ["project_name","revision","notice","asset_name","asset_info","clip_info","track_info",
@@ -187,26 +194,41 @@ function nearestBoundary(boundaries,raw,pxPerFrame){
  const frame=later===undefined||(earlier!==undefined&&raw-earlier<=later-raw+1e-9)?earlier:later;
  return Math.abs(raw-frame)*pxPerFrame<=SNAP_PIXELS+1e-9?frame:null;
 }
+function timelineBoundaries(clips,limit){
+ return [...new Set([0,limit,...clips.flatMap(c=>[c.at,c.at+c.out-c.in])])]
+   .filter(frame=>frame<=limit).sort((a,b)=>a-b);
+}
+function timelineTarget(lane,total,boundaries,x,bypass){
+ const box=lane.getBoundingClientRect();
+ const raw=Math.max(0,Math.min(state.frames,(x-box.left)/Math.max(1,box.width)*total));
+ const snap=timelineSnap&&!bypass?nearestBoundary(boundaries,raw,box.width/total):null;
+ return {frame:snap??Math.floor(raw),snapped:snap!==null,box};
+}
+function timelineGuide(host){
+ const guide=document.createElement("div");
+ guide.className="timeline-snap-guide";
+ guide.setAttribute("aria-hidden","true");
+ guide.append(document.createElement("span"));
+ host.append(guide);
+ return guide;
+}
+function paintTimelineGuide(host,total,guide,{frame,snapped,box},text){
+ const area=host.getBoundingClientRect(),scale=area.width/Math.max(1,host.offsetWidth);
+ guide.dataset.frame=frame;guide.dataset.snapped=snapped;
+ guide.style.left=((box.left-area.left+frame/total*box.width)/scale-host.clientLeft+host.scrollLeft)+"px";
+ guide.style.top=host.scrollTop+"px";
+ guide.style.height=host.clientHeight+"px";
+ guide.firstChild.textContent=text;
+ guide.dataset.edge=frame/total>.82?"right":"left";
+}
 function setupTimelineScrub(lane,host,total,boundaries){
  let drag=null;
- function result(x,bypass){
-   const box=lane.getBoundingClientRect();
-   const raw=Math.max(0,Math.min(state.frames,(x-box.left)/Math.max(1,box.width)*total));
-   const snap=timelineSnap&&!bypass?nearestBoundary(boundaries,raw,box.width/total):null;
-   return {frame:snap??Math.floor(raw),snapped:snap!==null,box};
- }
+ const result=(x,bypass)=>timelineTarget(lane,total,boundaries,x,bypass);
  function preview(x,bypass){
    if(!drag)return;
    drag.x=x;
-   const {frame,snapped,box}=result(x,bypass);
-   const area=host.getBoundingClientRect(), guide=drag.guide;
-   guide.dataset.frame=frame;guide.dataset.snapped=snapped;
-   const scale=area.width/Math.max(1,host.offsetWidth);
-   guide.style.left=((box.left-area.left+frame/total*box.width)/scale-host.clientLeft+host.scrollLeft)+"px";
-   guide.style.top=host.scrollTop+"px";
-   guide.style.height=host.clientHeight+"px";
-   guide.firstChild.textContent=(snapped?"Snap · frame ":"Frame ")+frame;
-   guide.dataset.edge=frame/total>.82?"right":"left";
+   const target=result(x,bypass);
+   paintTimelineGuide(host,total,drag.guide,target,(target.snapped?"Snap · frame ":"Frame ")+target.frame);
  }
  function clear(){
    if(!drag)return;
@@ -219,11 +241,7 @@ function setupTimelineScrub(lane,host,total,boundaries){
    if(cancelTimelineScrub||pending||!state.frames||!event.isPrimary||event.button!==0||event.target.closest("button"))return;
    event.preventDefault();
    pause();
-   const guide=document.createElement("div");
-   guide.className="timeline-snap-guide";
-   guide.setAttribute("aria-hidden","true");
-   guide.append(document.createElement("span"));
-   host.append(guide);
+   const guide=timelineGuide(host);
    const events=new AbortController();
    drag={id:event.pointerId,revision:state.revision,guide,events,x:event.clientX};
    cancelTimelineScrub=clear;
@@ -250,13 +268,83 @@ function setupTimelineScrub(lane,host,total,boundaries){
  for(const type of ["pointercancel","lostpointercapture"])
    lane.addEventListener(type,event=>{if(drag?.id===event.pointerId)clear();});
 }
+function setupEditDrag(button,id){
+ const name=id==="insert_range"?"Insert":"Overwrite";
+ let draft=null, blockClick=false;
+ function hit(x,y,bypass){
+   if(!draft||!draft.lane.isConnected)return null;
+   const box=draft.lane.getBoundingClientRect();
+   if(x<box.left||x>box.right||y<box.top||y>box.bottom)return null;
+   const snap=timelineTarget(draft.lane,draft.total,draft.boundaries,x,bypass);
+   return {...snap,valid:snap.frame<=draft.end};
+ }
+ function preview(x,y,bypass){
+   const target=hit(x,y,bypass);
+   if(!target){draft.guide?.remove();draft.guide=null;restoreEditImpact();return;}
+   if(!draft.guide)draft.guide=timelineGuide(draft.host);
+   // Pointer previews shouldn't flood the accessibility live region.
+   $("destination_detail")?.setAttribute("aria-live","off");
+   paintEditImpact(editPlan({id:draft.source.asset},
+     {in:draft.source.in,out:draft.source.out-1},target.frame));
+   draft.guide.dataset.editMode=name.toLowerCase();
+   draft.guide.dataset.valid=target.valid;
+   const text=target.valid?(name+" · "+(target.snapped?"snap · ":"")+"frame "+target.frame):"Outside V1";
+   paintTimelineGuide(draft.host,draft.total,draft.guide,target,text);
+ }
+ function clear(){
+   if(!draft)return;
+   if(draft.moved){blockClick=true;restoreEditImpact();}
+   draft.events.abort();
+   draft.guide?.remove();
+   draft=null;
+   if(cancelTimelineScrub===clear)cancelTimelineScrub=null;
+ }
+ button.addEventListener("pointerdown",event=>{
+   if(cancelTimelineScrub||pending||button.disabled||!event.isPrimary||event.button!==0)return;
+   blockClick=false;
+   const source=editPlan(state.assets.find(a=>a.id===assetId),sourceState()).source;
+   const host=$("timeline_surface"),lane=host?.querySelector(".ruler .track-stage");
+   if(!source||!lane||!state.frames)return;
+   const events=new AbortController(),end=baseLength();
+   draft={source:{...source},revision:state.revision,host,lane,total:Math.max(1,state.frames),end,events,
+     boundaries:timelineBoundaries(ranges(),end),id:event.pointerId,x0:event.clientX,y0:event.clientY,moved:false};
+   cancelTimelineScrub=clear;
+   try{button.setPointerCapture(event.pointerId);}catch{clear();return;}
+   const Keys=e=>{
+     if(!draft?.moved)return;
+     if(e.key==="Escape"){e.preventDefault();clear();return;}
+     if(e.key==="Shift")preview(draft.x,draft.y,e.shiftKey);
+   };
+   document.addEventListener("keydown",Keys,{signal:events.signal});
+   document.addEventListener("keyup",Keys,{signal:events.signal});
+   window.addEventListener("blur",clear,{signal:events.signal});
+ });
+ button.addEventListener("pointermove",e=>{
+   if(draft?.id!==e.pointerId)return;
+   if(!draft.moved&&Math.hypot(e.clientX-draft.x0,e.clientY-draft.y0)<8)return;
+   draft.moved=true;draft.x=e.clientX;draft.y=e.clientY;
+   preview(e.clientX,e.clientY,e.shiftKey);
+ });
+ button.addEventListener("pointerup",e=>{
+   if(draft?.id!==e.pointerId)return;
+   const frozen=draft, target=draft.moved?hit(e.clientX,e.clientY,e.shiftKey):null;
+   clear();
+   if(target?.valid&&button.isConnected&&!pending)
+     void act(id,{drag:true,revision:frozen.revision,source:frozen.source,at:target.frame});
+ });
+ for(const type of ["pointercancel","lostpointercapture"])
+   button.addEventListener(type,event=>{if(draft?.id===event.pointerId)clear();});
+ button.addEventListener("click",event=>{
+   if(blockClick&&event.detail!==0){blockClick=false;event.preventDefault();event.stopImmediatePropagation();}
+ },true);
+}
 function drawTimeline(){
  const host=$("timeline_surface");if(!host)return;
  host.classList.add("timeline");host.setAttribute("aria-label","Picture and linked audio timeline");
  host.setAttribute("role","group");
  host.tabIndex=-1;
  const clips=ranges(), total=Math.max(1,state.frames), scroll=host.scrollTop;
- const boundaries=[...new Set([0,state.frames,...clips.flatMap(c=>[c.at,c.at+c.out-c.in])])].sort((a,b)=>a-b);
+ const boundaries=timelineBoundaries(clips,state.frames);
  const key=JSON.stringify([state.revision,tick,choice,track,total]);
  if(host.dataset.trackKey===key)return;
  host.dataset.trackKey=key;
@@ -417,8 +505,8 @@ function receiptLine(r){
  if(r.format==="VVF+PCM ZIP")return "Verified N0 picture · exact edited PCM · member hashes checked";
  return r.verification||"Verified local output";
 }
-function editPlan(a,ss){
- const length=baseLength(), at=tick;
+function editPlan(a,ss,at=tick){
+ const length=baseLength();
  if(!a||!ss||ss.in===null||ss.out===null||ss.in>ss.out)
    return {reason:"Mark Source In and Out to preview an edit."};
  if(at>length)return {reason:"Outside V1 · seek to V1 or its end."};
@@ -443,6 +531,19 @@ function rollInfo(right){
  return {back:Math.min(left.out-left.in-1,right.in),
          forward:Math.min(frameCount-left.out,right.out-right.in-1),
          at:right.at,right:right.index};
+}
+function paintEditImpact(plan){
+ const details={
+   destination_detail:plan.destination||plan.reason,
+   insert_effect:plan.insert||"Insert makes room on V1 and ripples upper video.",
+   overwrite_effect:plan.overwrite||"Overwrite replaces V1 without moving upper video.",
+ };
+ for(const [id,value] of Object.entries(details))
+   if($(id)?.textContent!==value)nodeText(id,value);
+}
+function restoreEditImpact(){
+ $("destination_detail")?.setAttribute("aria-live","polite");
+ paintEditImpact(editPlan(state.assets.find(a=>a.id===assetId),sourceState()));
 }
 let slipDraft=null;
 function slipInfo(clip){
@@ -503,11 +604,8 @@ function draw(){
    track_info:"TARGET V"+(track+1)+(c?" / SELECTED V"+(c.track+1):""),
    playhead:clock(tick),duration:state.frames+" frames",
    source_playhead:ss?"F "+String(ss.tick).padStart(5,"0"):"No source",source_range:range,
-   destination_detail:plan.destination||plan.reason,
    roll_detail:roll?"V1 cut "+roll.at+" · Earlier "+roll.back+" / Later "+roll.forward+" frames":
      "Select the start of a V1 clip after the first.",
-   insert_effect:plan.insert||"Insert makes room on V1 and ripples upper video.",
-   overwrite_effect:plan.overwrite||"Overwrite replaces V1 without moving upper video.",
    notice:notice||"Local project · no cloud delivery",
    export_status:job?(job.revision!==state.revision?"EARLIER EXPORT · ":"")+job.status.toUpperCase()+"  /  REV "+job.revision:"READY TO QUEUE",
    export_receipt:job?.receipt?"SHA-256  "+job.receipt.output_sha256+"\n"+job.receipt.frames+" frames  ·  "+job.receipt.bytes.toLocaleString()+" bytes\n"+receiptLine(job.receipt):
@@ -515,10 +613,8 @@ function draw(){
    audit_status:"Project readable  ·  "+state.assets.length+" assets  ·  "+state.frames+" frames",
    audit_details:state.recent.length?state.recent.join("\n"):"No operations in this session."
  };
- for(const [id,text] of Object.entries(binding)){
-   if(id==="destination_detail"&&$(id)?.textContent===text)continue;
-   nodeText(id,text);
- }
+ for(const [id,text] of Object.entries(binding))nodeText(id,text);
+ paintEditImpact(plan);
  if(view==="edit")nodeText("clip_title",layer?"Selected layer":"Base clip");
  $("snap_toggle")?.setAttribute("aria-pressed",timelineSnap);
  const receipt=$("export_receipt");
@@ -686,9 +782,16 @@ async function act(id, payload){
      case "source_clear_marks":
        if(!ss)return;ss.in=null;ss.out=null;tell("Source marks cleared.");break;
      case "insert_range":case "overwrite_range":{
-       const plan=editPlan(a,ss);
-       if(!plan.source)throw Error(plan.reason);
-       command={op:id==="insert_range"?"insert-range":"overwrite-range",...plan.source};break;
+       const op=id==="insert_range"?"insert-range":"overwrite-range";
+       if(payload?.drag){
+         if(payload.revision!==state.revision)throw Error("The project changed. Start the drag again.");
+         command={op,...payload.source,at:payload.at};
+       }else{
+         const plan=editPlan(a,ss);
+         if(!plan.source)throw Error(plan.reason);
+         command={op,...plan.source};
+       }
+       break;
      }
      case "play_toggle":return play();
      case "preview_timeline":{
@@ -745,12 +848,13 @@ async function act(id, payload){
        monitorJob();break;
      }
      case "download_export":location.href="/download?job="+encodeURIComponent(state.jobs.at(-1).id);break;
+     case "asset_catalog":location.href="/asset-catalog";break;
      case "import_local":$("file").click();break;
      default:throw Error("This control has no bound action.");
    }
    if(command){
      pending=true;draw();
-     const expected=state.revision;
+     const expected=payload?.drag?payload.revision:state.revision;
      const committed=await post("/edit",{command,revision:expected,id:idempotency()});
      await refresh();
      if(command.op==="roll"&&state.revision===committed.revision){
@@ -759,7 +863,10 @@ async function act(id, payload){
      }else if((command.op==="slip"||command.op==="slide")&&state.revision===committed.revision){
        // Retain the selected V1 clip and playhead, even under an upper layer.
        select(ranges().find(r=>r.group==="base"&&r.index===command.clip),false);
-     }else selectAt(tick);
+     }else{
+       if(payload?.drag&&state.revision===committed.revision)tick=clamp(payload.at);
+       selectAt(tick);
+     }
      tell("Committed "+command.op.replaceAll("-"," ")+" · revision "+state.revision+".");
    }
  }catch(e){

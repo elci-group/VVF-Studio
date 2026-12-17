@@ -41,7 +41,7 @@
     "capability": "Native responsive 4K timeline, not a fully rendered proxy",
     "acceptance": "Run 10-minute UHD24 exact single-stream reference with zero dropped frames after preroll and no full RGBV materialization; separately report UHD30/60, two layers, playback start, p95 seek and total memory.",
     "status": "partial",
-    "evidence": "docs/evidence/playback/textured-native.md",
+    "evidence": "docs/evidence/playback/uvg-vcm-highway.md",
     "owner": "Playback performance"
   },
   {
@@ -62,8 +62,8 @@
     "benchmark": "Both",
     "capability": "MP4, MOV, MXF, image sequences and common camera codecs",
     "acceptance": "Import vendor-neutral fixtures with H.264, HEVC, AV1, DNxHR, ProRes and WAV where legally available; verify presentation timestamps, metadata and channel layout.",
-    "status": "open",
-    "evidence": null,
+    "status": "partial",
+    "evidence": "docs/media-ingest.md",
     "owner": "Ingest engineering"
   },
   {
@@ -95,8 +95,8 @@
     "benchmark": "Both",
     "capability": "Bins, search, smart filters, metadata, markers and subclips",
     "acceptance": "Find and organise a 10,000-asset fixture without losing IDs, metadata or source ranges across reopen.",
-    "status": "open",
-    "evidence": null,
+    "status": "partial",
+    "evidence": "docs/ASSET-SEARCH.md",
     "owner": "Media management engineering"
   },
   {
@@ -140,7 +140,7 @@
     "capability": "Ripple, roll, slip, slide, trim, snapping and range edits",
     "acceptance": "Compare in/out points, gaps, transitions, linked tracks and undo/redo against golden edit decisions at sequence boundaries.",
     "status": "partial",
-    "evidence": "timeline_snap_browser_trial.py",
+    "evidence": "edit_snap_browser_trial.py",
     "owner": "Editing engineering"
   },
   {

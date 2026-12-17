@@ -107,7 +107,8 @@ def decode_audio(source, dest, video, ffprobe=None, ffmpeg=None):
     probe, codec = ffprobe or shutil.which("ffprobe"), ffmpeg or shutil.which("ffmpeg")
     if not probe or not codec or not source.is_file():
         raise AudioError("FFmpeg and FFprobe with a local source file are required")
-    demux = {".mkv": "matroska", ".webm": "matroska", ".mp4": "mov", ".m4v": "mov", ".mov": "mov"}.get(source.suffix.lower())
+    from studio_media import VIDEO_DEMUX
+    demux = VIDEO_DEMUX.get(source.suffix.lower())
     if demux is None:
         raise AudioError("unsupported media container for audio")
     common = ["-v", "error", "-protocol_whitelist", "file,pipe", "-f", demux]

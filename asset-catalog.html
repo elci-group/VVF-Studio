@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="studio-session" content="STUDIO_SESSION_TOKEN">
+<title>Media catalogue | VVF Studio</title>
+<link rel="stylesheet" href="/asset-catalog.css">
+<script src="/asset-catalog.js" defer></script>
+</head>
+<body>
+<main>
+<header>
+<p class="brand">VVF Studio / Library</p>
+<h1>Media catalogue</h1>
+<p id="source-name"></p>
+<a href="/">Back to Studio</a>
+</header>
+<form id="filters" aria-label="Asset filters">
+<label class="search">Label or asset ID <input name="query" type="search" maxlength="160" placeholder="Search imported media"></label>
+<label>Picture <select name="representation">
+<option value="">Any picture</option><option value="rgbv">RGBV</option><option value="vvf">VVF</option>
+<option value="offline">Offline</option><option value="unsafe">Unsafe path</option>
+</select></label>
+<label>Audio observation <select name="audio">
+<option value="">Any audio state</option><option value="sidecar">PCM sidecar observed</option>
+<option value="absent">No sidecar observed</option><option value="suspect">Suspicious sidecar</option>
+</select></label>
+<label>Width <input name="width" type="number" inputmode="numeric" min="1" max="4294967295" step="1" placeholder="px"></label>
+<label>Height <input name="height" type="number" inputmode="numeric" min="1" max="4294967295" step="1" placeholder="px"></label>
+<button type="submit">Search</button>
+<button type="reset">Clear filters</button>
+</form>
+<section aria-labelledby="results-title">
+<header class="section-head">
+<h2 id="results-title">Matching assets</h2>
+<p>File and audio states are observations, not verification.</p>
+</header>
+<p id="status" role="status" aria-live="polite"></p>
+<p id="error" role="alert"></p>
+<ul id="results" aria-labelledby="results-title"></ul>
+<nav aria-label="Result pages">
+<button id="previous" type="button" disabled>Previous page</button>
+<button id="next" type="button" disabled>Next page</button>
+</nav>
+</section>
+</main>
+</body>
+</html>

@@ -445,6 +445,30 @@ def make_server(work, collection, port, *, recovery_only=False):
                     require(not parsed.query, "Unexpected recovery query")
                     self.reply(200,recovery.listing())
                 elif recovery_only: self.reply(404,{"error":"Unknown recovery route"})
+                elif parsed.path == "/asset-catalog":
+                    html=(ROOT/"asset-catalog.html").read_text().replace("STUDIO_SESSION_TOKEN",token)
+                    self.reply(200,html.encode(),"text/html; charset=utf-8",
+                               {"Set-Cookie":f"{self.cookie_name()}={token}; HttpOnly; SameSite=Strict; Path=/"})
+                elif parsed.path in {"/asset-catalog.js","/asset-catalog.css"}:
+                    self.reply(200,(ROOT/parsed.path[1:]).read_bytes(),
+                               "text/javascript" if parsed.path.endswith(".js") else "text/css")
+                elif parsed.path == "/asset-search":
+                    import sqlite3
+                    from studio_asset_search import asset_search
+                    self.allowed(True)
+                    raw = parse_qs(parsed.query, max_num_fields=7, keep_blank_values=True, strict_parsing=True)
+                    require(set(raw) <= {"query", "representation", "audio", "width", "height", "after", "limit"}
+                            and all(len(values) == 1 for values in raw.values()), "Invalid asset search parameters")
+                    values = {key: items[0] for key, items in raw.items()}
+                    for key in ("width", "height", "limit"):
+                        if key in values:
+                            require(re.fullmatch(r"[0-9]{1,10}", values[key]), "Asset dimensions and page size must be integers")
+                            values[key] = int(values[key])
+                    try:
+                        result = asset_search(work.root, **values)
+                    except (OSError, sqlite3.Error) as error:
+                        raise StudioError("The catalogue database is not readable. Check the project or use recovery.") from error
+                    self.reply(200, {"project": work.root.name, **result})
                 elif parsed.path=="/":
                     html=(ROOT/"presenter.html").read_text().replace("STUDIO_SESSION_TOKEN",token)
                     self.reply(200,html.encode(),"text/html; charset=utf-8",

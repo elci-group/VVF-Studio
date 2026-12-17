@@ -17,6 +17,7 @@
     @cell revision { position: (1302, 9, 0); extent: (124, 42, 0); fill: #EFF4FA; text: "No revision"; text-size: 14 }
     @cell workspace_title { position: (28, 83, 0); extent: (675, 42, 0); fill: #EFF4FA; text: "Media library"; text-size: 28 }
     @cell workspace_intro { position: (29, 129, 0); extent: (950, 26, 0); fill: #BAC9D9; text: "Bring local footage into the project, then choose the source to add to your sequence."; text-size: 15 }
+    @button asset_catalog { position: (996, 93, 0); extent: (188, 46, 0); fill: #233143; text: "Search media"; text-size: 15 }
     @button import_local { position: (1196, 93, 0); extent: (216, 46, 0); fill: #54E2C0; text: "Import local media"; text-size: 15 }
     @cell library_pane { position: (24, 177, 0); extent: (881, 660, 0); fill: #131922 }
     @cell library_head { position: (24, 177, 0); extent: (881, 58, 0); fill: #171F2A }
