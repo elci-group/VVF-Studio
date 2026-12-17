@@ -30,3 +30,15 @@ done
 ```
 
 [Four-frame timing](classic-four.json) · [Eight-frame timing](tuned-eight.json)
+
+## Later evidence and limits
+
+- [Real 4K Highway qualification](uvg-vcm-highway.md) and
+  [repeated decoder-stage control](uvg-highway-native-repeat.md) are
+  results on one short fixed VVF source, not sustained playback.
+- [Exact reuse across overlapping timeline spans](uvg-highway-overlap.md)
+  is a benchmark-only opt-in. It reduced repeated decode on one edit
+  while delaying the first handoff and increasing sampled memory.
+- [Sampled live process-tree memory](../../headless-memory-sampling.md)
+  measures the benchmark and native children together. It neither sums
+  separate high-water marks nor proves a memory ceiling between samples.

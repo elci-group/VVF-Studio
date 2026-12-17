@@ -1,0 +1,410 @@
+{
+  "repository_baseline": "ba376a5be9f9630e007dff9b992478615842b2c4",
+  "vvf_revision": "d2952b888ff1514dff94440f4a8607f3b94240ad",
+  "fixed_source_vvf_sha256": "b0b174a1fe62fb2664beb5232bcca7a2440c3f9155d7f7c095ebd8d1fda6ca28",
+  "normalized_source_pixels_sha256": "eeb8bd856892b7c7cd0638d7fee6c5c9daff94fd5a4a83d46284e8107af4a329",
+  "ordered_edit_source_intervals": [
+    [
+      0,
+      2
+    ],
+    [
+      1,
+      3
+    ],
+    [
+      2,
+      4
+    ],
+    [
+      4,
+      6
+    ],
+    [
+      5,
+      7
+    ],
+    [
+      6,
+      8
+    ]
+  ],
+  "rendered_timeline_frames": 12,
+  "source_frames": 8,
+  "source_fps": 60,
+  "native_workers": 2,
+  "host_batch": 4,
+  "product_run": [
+    {
+      "kind": "ab",
+      "result": {
+        "variant": "coalesced",
+        "first_ready_seconds": 11.598795707000136,
+        "wall_seconds": 34.49588374200084,
+        "pre_native_init_seconds": 0.07382447500003764,
+        "exact_rgb8_sha256": null,
+        "children": [
+          {
+            "source_first": 0,
+            "source_end": 3,
+            "sampled_process_rchar": 68443279,
+            "child_plus_pipe_seconds": 11.52329831499992
+          },
+          {
+            "source_first": 2,
+            "source_end": 6,
+            "sampled_process_rchar": 68443279,
+            "child_plus_pipe_seconds": 12.188043354000001
+          },
+          {
+            "source_first": 5,
+            "source_end": 8,
+            "sampled_process_rchar": 68443279,
+            "child_plus_pipe_seconds": 10.69264942800055
+          }
+        ],
+        "child_hwm_kib": 125736,
+        "host_plus_child_rss_kib": 176828
+      }
+    },
+    {
+      "kind": "ab",
+      "result": {
+        "variant": "control",
+        "first_ready_seconds": 9.986285059000693,
+        "wall_seconds": 53.12825073800013,
+        "pre_native_init_seconds": 0.0601907440004652,
+        "exact_rgb8_sha256": null,
+        "children": [
+          {
+            "source_first": 0,
+            "source_end": 2,
+            "sampled_process_rchar": 68443279,
+            "child_plus_pipe_seconds": 9.920207000999653
+          },
+          {
+            "source_first": 1,
+            "source_end": 3,
+            "sampled_process_rchar": 68443279,
+            "child_plus_pipe_seconds": 10.766336523999598
+          },
+          {
+            "source_first": 2,
+            "source_end": 6,
+            "sampled_process_rchar": 68443279,
+            "child_plus_pipe_seconds": 11.276313789999222
+          },
+          {
+            "source_first": 5,
+            "source_end": 7,
+            "sampled_process_rchar": 68443279,
+            "child_plus_pipe_seconds": 11.003078855999775
+          },
+          {
+            "source_first": 6,
+            "source_end": 8,
+            "sampled_process_rchar": 68443279,
+            "child_plus_pipe_seconds": 10.068715479000275
+          }
+        ],
+        "child_hwm_kib": 125780,
+        "host_plus_child_rss_kib": 155124
+      }
+    },
+    {
+      "kind": "ab",
+      "result": {
+        "variant": "coalesced",
+        "first_ready_seconds": 11.672223138000845,
+        "wall_seconds": 32.34896600200045,
+        "pre_native_init_seconds": 0.06894635000026028,
+        "exact_rgb8_sha256": null,
+        "children": [
+          {
+            "source_first": 0,
+            "source_end": 3,
+            "sampled_process_rchar": 68443279,
+            "child_plus_pipe_seconds": 11.601871845999995
+          },
+          {
+            "source_first": 2,
+            "source_end": 6,
+            "sampled_process_rchar": 68443279,
+            "child_plus_pipe_seconds": 9.795261840999956
+          },
+          {
+            "source_first": 5,
+            "source_end": 8,
+            "sampled_process_rchar": 68443279,
+            "child_plus_pipe_seconds": 10.857259600999896
+          }
+        ],
+        "child_hwm_kib": 124796,
+        "host_plus_child_rss_kib": 176572
+      }
+    },
+    {
+      "kind": "separate_exact_and_stage_audit",
+      "result": {
+        "variant": "coalesced",
+        "first_ready_seconds": 11.231366682000044,
+        "wall_seconds": 33.42724652299967,
+        "pre_native_init_seconds": 0.09007625199956237,
+        "exact_rgb8_sha256": "cac98d72a255b79df7aa27f3658ac02b38628aaf68cfb46baddb5e34275d433d",
+        "children": [
+          {
+            "source_first": 0,
+            "source_end": 3,
+            "sampled_process_rchar": 68443279,
+            "child_plus_pipe_seconds": 11.139795052999943,
+            "native_decode_stage_seconds": 10.837778479
+          },
+          {
+            "source_first": 2,
+            "source_end": 6,
+            "sampled_process_rchar": 68443279,
+            "child_plus_pipe_seconds": 11.292837887999667,
+            "native_decode_stage_seconds": 10.912383752
+          },
+          {
+            "source_first": 5,
+            "source_end": 8,
+            "sampled_process_rchar": 68443279,
+            "child_plus_pipe_seconds": 10.513959085000351,
+            "native_decode_stage_seconds": 10.382890394
+          }
+        ],
+        "child_hwm_kib": 126068,
+        "host_plus_child_rss_kib": 253348
+      }
+    }
+  ],
+  "manual_exploratory_run": [
+    {
+      "kind": "ab",
+      "result": {
+        "variant": "control",
+        "first_ready_seconds": 11.06065520500033,
+        "wall_seconds": 57.12200017400028,
+        "pre_native_init_seconds": 0.07181233800019982,
+        "exact_rgb8_sha256": null,
+        "children": [
+          {
+            "source_first": 0,
+            "source_end": 2,
+            "child_plus_pipe_seconds": 10.986679396000909
+          },
+          {
+            "source_first": 1,
+            "source_end": 3,
+            "child_plus_pipe_seconds": 10.820369337000557
+          },
+          {
+            "source_first": 2,
+            "source_end": 6,
+            "child_plus_pipe_seconds": 12.190252531000624
+          },
+          {
+            "source_first": 5,
+            "source_end": 7,
+            "child_plus_pipe_seconds": 11.667725844000415
+          },
+          {
+            "source_first": 6,
+            "source_end": 8,
+            "child_plus_pipe_seconds": 11.350848508000126
+          }
+        ],
+        "child_hwm_kib": 125668,
+        "host_plus_child_rss_kib": 152672
+      }
+    },
+    {
+      "kind": "ab",
+      "result": {
+        "variant": "coalesced",
+        "first_ready_seconds": 11.96509645200058,
+        "wall_seconds": 23.814893260000645,
+        "pre_native_init_seconds": 0.07250869600011356,
+        "exact_rgb8_sha256": null,
+        "children": [
+          {
+            "source_first": 0,
+            "source_end": 4,
+            "child_plus_pipe_seconds": 11.891711514000235
+          },
+          {
+            "source_first": 4,
+            "source_end": 8,
+            "child_plus_pipe_seconds": 11.831508992000636
+          }
+        ],
+        "child_hwm_kib": 126256,
+        "host_plus_child_rss_kib": 155728
+      }
+    },
+    {
+      "kind": "ab",
+      "result": {
+        "variant": "coalesced",
+        "first_ready_seconds": 11.491108109000379,
+        "wall_seconds": 23.089632289000292,
+        "pre_native_init_seconds": 0.07161334700049338,
+        "exact_rgb8_sha256": null,
+        "children": [
+          {
+            "source_first": 0,
+            "source_end": 4,
+            "child_plus_pipe_seconds": 11.418850171000486
+          },
+          {
+            "source_first": 4,
+            "source_end": 8,
+            "child_plus_pipe_seconds": 11.58472605499992
+          }
+        ],
+        "child_hwm_kib": 125732,
+        "host_plus_child_rss_kib": 154360
+      }
+    },
+    {
+      "kind": "ab",
+      "result": {
+        "variant": "control",
+        "first_ready_seconds": 11.77769882299981,
+        "wall_seconds": 54.48272166700008,
+        "pre_native_init_seconds": 0.11442422999971313,
+        "exact_rgb8_sha256": null,
+        "children": [
+          {
+            "source_first": 0,
+            "source_end": 2,
+            "child_plus_pipe_seconds": 11.653027608999764
+          },
+          {
+            "source_first": 1,
+            "source_end": 3,
+            "child_plus_pipe_seconds": 11.600916714999585
+          },
+          {
+            "source_first": 2,
+            "source_end": 6,
+            "child_plus_pipe_seconds": 11.043878190000214
+          },
+          {
+            "source_first": 5,
+            "source_end": 7,
+            "child_plus_pipe_seconds": 9.909808794000128
+          },
+          {
+            "source_first": 6,
+            "source_end": 8,
+            "child_plus_pipe_seconds": 10.121042841000417
+          }
+        ],
+        "child_hwm_kib": 127296,
+        "host_plus_child_rss_kib": 155100
+      }
+    },
+    {
+      "kind": "separate_exact_and_stage_audit",
+      "result": {
+        "variant": "control",
+        "first_ready_seconds": 10.464361656999245,
+        "wall_seconds": 52.89827444099956,
+        "pre_native_init_seconds": 0.06054051799947047,
+        "exact_rgb8_sha256": "cac98d72a255b79df7aa27f3658ac02b38628aaf68cfb46baddb5e34275d433d",
+        "children": [
+          {
+            "source_first": 0,
+            "source_end": 2,
+            "child_plus_pipe_seconds": 10.402285303999633,
+            "native_decode_stage_seconds": 10.03110296
+          },
+          {
+            "source_first": 1,
+            "source_end": 3,
+            "child_plus_pipe_seconds": 10.03470107099929,
+            "native_decode_stage_seconds": 9.919169074
+          },
+          {
+            "source_first": 2,
+            "source_end": 6,
+            "child_plus_pipe_seconds": 10.241338090000681,
+            "native_decode_stage_seconds": 9.825472229
+          },
+          {
+            "source_first": 5,
+            "source_end": 7,
+            "child_plus_pipe_seconds": 11.081907196999964,
+            "native_decode_stage_seconds": 10.755530427
+          },
+          {
+            "source_first": 6,
+            "source_end": 8,
+            "child_plus_pipe_seconds": 10.799998702000266,
+            "native_decode_stage_seconds": 10.655175704
+          }
+        ],
+        "child_hwm_kib": 125676,
+        "host_plus_child_rss_kib": 225584
+      }
+    },
+    {
+      "kind": "separate_exact_and_stage_audit",
+      "result": {
+        "variant": "coalesced",
+        "first_ready_seconds": 12.897807404999185,
+        "wall_seconds": 24.7699798929998,
+        "pre_native_init_seconds": 0.06771553099952143,
+        "exact_rgb8_sha256": "cac98d72a255b79df7aa27f3658ac02b38628aaf68cfb46baddb5e34275d433d",
+        "children": [
+          {
+            "source_first": 0,
+            "source_end": 4,
+            "child_plus_pipe_seconds": 12.829237752999688,
+            "native_decode_stage_seconds": 12.135274156
+          },
+          {
+            "source_first": 4,
+            "source_end": 8,
+            "child_plus_pipe_seconds": 11.589412469999843,
+            "native_decode_stage_seconds": 10.983053298
+          }
+        ],
+        "child_hwm_kib": 126264,
+        "host_plus_child_rss_kib": 252076
+      }
+    },
+    {
+      "kind": "seek",
+      "result": [
+        {
+          "timeline_tick": 1,
+          "source_tick": 1,
+          "frame_wall_seconds": 10.596128141000008,
+          "asset_match_seconds": [
+            0.06709951399989222,
+            0.0650618489999033
+          ],
+          "native_plus_pipe_seconds": [
+            10.463023307000185
+          ]
+        },
+        {
+          "timeline_tick": 9,
+          "source_tick": 6,
+          "frame_wall_seconds": 10.873352747000354,
+          "asset_match_seconds": [
+            0.060466509999969276,
+            0.09324827599994023
+          ],
+          "native_plus_pipe_seconds": [
+            10.718672066000181
+          ]
+        }
+      ]
+    }
+  ],
+  "limits": "Short, deliberate overlapping edit only. Timed threads sampled Linux procfs; rchar is not physical I/O. Decode audits are separate. No Goya/display/audio, no native real-time claim."
+}

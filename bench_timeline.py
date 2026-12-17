@@ -46,12 +46,13 @@ def schedule(clip, batch):
         yield path, meta, first, min(first+batch, b)
 
 
-def measure(cli, clips, batch, fps, project=None, stream=True, native_window=None, native_workers=None):
+def measure(cli, clips, batch, fps, project=None, stream=True, native_window=None, native_workers=None, reuse_overlaps=False):
     elapsed = []
     begin = time.perf_counter()
     def inputs():
         if project is not None:
-            for _, frames in project.batches(batch=batch, stream=stream, native_window=native_window, native_workers=native_workers):
+            for _, frames in project.batches(batch=batch, stream=stream, native_window=native_window, native_workers=native_workers,
+                                             reuse_overlaps=reuse_overlaps):
                 yield frames
         else:
             for clip in clips:
@@ -101,6 +102,8 @@ def main():
                    help="Native reconstruction window, independent of host delivery batch")
     p.add_argument("--native-workers",type=int,choices=range(1,MAX_NATIVE_WORKERS+1),
                    help="Override the bounded two-worker default for native project runs")
+    p.add_argument("--reuse-overlaps", action="store_true",
+                   help="Experiment: reuse bounded overlapping native VVF frames in a project")
     p.add_argument("--project-reference",type=Path,help="Untimed comparison against independent edited RGBV")
     p.add_argument("--reference",type=Path,action="append",default=[])
     p.add_argument("--batch",type=int,choices=(1,2,3,4),default=4)
@@ -114,6 +117,8 @@ def main():
         p.error("Positive target FPS required; provide no references or one per clip")
     if (a.project_reference and not a.project) or ((a.native_window is not None or a.native_workers is not None) and (not a.project or a.restart_per_batch)):
         p.error("Project streaming is required for native tuning; a project is required for a project reference")
+    if a.reuse_overlaps and (not a.project or a.restart_per_batch):
+        p.error("Overlap reuse requires continuous native project streaming")
     clips = []
     for path, start, end in a.clip:
         meta=inspect_vvf(a.vvf,path)
@@ -138,7 +143,7 @@ def main():
     try:
         passes = []
         for number in range(1,a.repeats+1):
-            result=measure(a.vvf,clips,a.batch,a.fps,session,not a.restart_per_batch,a.native_window,a.native_workers)
+            result=measure(a.vvf,clips,a.batch,a.fps,session,not a.restart_per_batch,a.native_window,a.native_workers,a.reuse_overlaps)
             passes.append(result)
             if a.report_progress:
                 print(f"Pass {number}: {result['effective_fps']:.3f} fps, "
@@ -149,7 +154,8 @@ def main():
             with a.project_reference.open("rb") as ref:
                 if ref.read(HEADER.size) != session.video.header():
                     raise ValueError("Timeline reference header differs")
-                for _, frames in session.batches(batch=a.batch, stream=not a.restart_per_batch, native_window=a.native_window, native_workers=a.native_workers):
+                for _, frames in session.batches(batch=a.batch, stream=not a.restart_per_batch, native_window=a.native_window, native_workers=a.native_workers,
+                                                 reuse_overlaps=a.reuse_overlaps):
                     for pixels in frames:
                         if ref.read(len(pixels)) != pixels:
                             raise ValueError("Timeline pixels differ from the RGBV reference")
@@ -165,6 +171,7 @@ def main():
                         for p,m,s,e in clips], "target_fps":a.fps,"batch_frames":a.batch,"workers_per_call":a.native_workers or DEFAULT_NATIVE_WORKERS,
            "requested_native_window":a.native_window,"graph_spans":graph_spans,"project_preparation_ms":readiness,
            "project_stream_contiguous_ranges":bool(session and not a.restart_per_batch),
+           "reuse_overlaps":a.reuse_overlaps,
            "platform":platform.platform(), "affinity_cpus":len(os.sched_getaffinity(0)) if hasattr(os,"sched_getaffinity") else os.cpu_count(),
            "measurements":passes,"median_effective_fps":round(statistics.median(r["effective_fps"] for r in passes),3),
            "max_rss_mib_separate_not_additive":timed_rss,

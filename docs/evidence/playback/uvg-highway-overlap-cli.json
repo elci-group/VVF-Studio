@@ -1,0 +1,64 @@
+{
+  "scope": "Headless Studio range delivery; no Goya rendering or display present, no audio",
+  "workload": [],
+  "target_fps": 24,
+  "batch_frames": 4,
+  "workers_per_call": 2,
+  "requested_native_window": null,
+  "graph_spans": [
+    {
+      "first": 0,
+      "end": 2,
+      "source": "b0b174a1fe62",
+      "source_first": 0
+    },
+    {
+      "first": 2,
+      "end": 4,
+      "source": "b0b174a1fe62",
+      "source_first": 1
+    },
+    {
+      "first": 4,
+      "end": 8,
+      "source": "b0b174a1fe62",
+      "source_first": 2
+    },
+    {
+      "first": 8,
+      "end": 10,
+      "source": "b0b174a1fe62",
+      "source_first": 5
+    },
+    {
+      "first": 10,
+      "end": 12,
+      "source": "b0b174a1fe62",
+      "source_first": 6
+    }
+  ],
+  "project_preparation_ms": 93.63,
+  "project_stream_contiguous_ranges": true,
+  "reuse_overlaps": true,
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "affinity_cpus": 9,
+  "measurements": [
+    {
+      "frames": 12,
+      "first_ready_ms": 10734.89,
+      "elapsed_ms": 33266.18,
+      "effective_fps": 0.361,
+      "late_frames_after_first_ready": 8,
+      "lateness_p95_ms": 22197.83,
+      "max_lateness_ms": 22197.83,
+      "has_two_seconds_of_source": false,
+      "meets_headless_deadlines": false
+    }
+  ],
+  "median_effective_fps": 0.361,
+  "max_rss_mib_separate_not_additive": {
+    "host": 187.0,
+    "largest_waited_child": 163.34
+  },
+  "exact_reference_rgb8_sha256_untimed": "cac98d72a255b79df7aa27f3658ac02b38628aaf68cfb46baddb5e34275d433d"
+}

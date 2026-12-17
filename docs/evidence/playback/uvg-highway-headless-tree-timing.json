@@ -1,0 +1,40 @@
+{
+  "scope": "Headless Studio range delivery; no Goya rendering or display present, no audio",
+  "workload": [
+    {
+      "source": "highway.vvf",
+      "first": 0,
+      "end": 8,
+      "source_frames": 8,
+      "source_fps": 60.0
+    }
+  ],
+  "target_fps": 24,
+  "batch_frames": 2,
+  "workers_per_call": 2,
+  "requested_native_window": null,
+  "graph_spans": null,
+  "project_preparation_ms": null,
+  "project_stream_contiguous_ranges": false,
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "affinity_cpus": 9,
+  "measurements": [
+    {
+      "frames": 8,
+      "first_ready_ms": 11454.81,
+      "elapsed_ms": 41449.41,
+      "effective_fps": 0.193,
+      "late_frames_after_first_ready": 6,
+      "lateness_p95_ms": 29744.61,
+      "max_lateness_ms": 29744.61,
+      "has_two_seconds_of_source": false,
+      "meets_headless_deadlines": false
+    }
+  ],
+  "median_effective_fps": 0.193,
+  "max_rss_mib_separate_not_additive": {
+    "host": 61.88,
+    "largest_waited_child": 75.03
+  },
+  "exact_reference_rgb8_sha256_untimed": "eeb8bd856892b7c7cd0638d7fee6c5c9daff94fd5a4a83d46284e8107af4a329"
+}
