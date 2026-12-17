@@ -31,7 +31,24 @@ The project-local store holds up to 128 named filter definitions with stable IDs
 
 Saved searches reopen with the project. Studio's edit checkpoints protect the project's timeline database, not this separate saved-search store. Keep the .studio-catalog folder if you make a full project-folder backup and need saved searches carried forward.
 
-This feature does not add manually curated bins, new metadata/marker/subclip schemas, or replacement of Studio’s existing import and source-selection panel.
+## Manual bins (CLI)
+
+Manual bins store chosen IDs, not a saved filter. An asset can belong to more than one bin without creating another media file. Use the exact ID returned by `assets-search`:
+
+```sh
+python3 studio.py PROJECT bins create "Interview selects"
+python3 studio.py PROJECT bins list
+python3 studio.py PROJECT bins add BIN_ID ASSET_ID
+python3 studio.py PROJECT bins members BIN_ID --limit 50
+python3 studio.py PROJECT bins members BIN_ID --after LAST_ASSET_ID --limit 50
+python3 studio.py PROJECT bins remove BIN_ID ASSET_ID
+```
+
+Adding an asset verifies that it is registered in this project and that its source media still matches the immutable ID. A file above Studio’s import limit is refused before hashing. For RGBV with PCM, the existing Studio check validates paired pixel and audio identity; for VVF it verifies the stored VVF byte identity without decoding it. Add can take time on large media and does not change it.
+
+A listed member is `present` (there is a safe picture path), `offline` (registered, but the picture is missing or unsafe), or `orphan` (its database registration is gone). Listing reports observations without rehashing media. Orphan members stay in the bin until removed. Repeated add does not duplicate a membership; removing a reference leaves the original alone.
+
+The first creation transaction adds catalogue schema v2 tables without changing saved searches. It stores a maximum of 128 bins, 1,000 members per bin, and 10,000 total memberships. Both features remain in the separate .studio-catalog folder. Manual bins have no browser controls yet, and broad asset metadata, markers, and subclips are still separate work.
 
 
 Run the browser flow against a real Goya build and Chromium (with Playwright available), using the 10,000-asset fixture:

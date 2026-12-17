@@ -766,6 +766,19 @@ def main(argv=None):
     sub.add_parser("init")
     sub.add_parser("state")
     sub.add_parser("assets")
+    bins = sub.add_parser("bins", help="Organize verified asset references into named manual bins")
+    bin_command = bins.add_subparsers(dest="bin_action", required=True)
+    bin_command.add_parser("list")
+    bin_create = bin_command.add_parser("create")
+    bin_create.add_argument("name")
+    for op in ("add", "remove"):
+        member = bin_command.add_parser(op)
+        member.add_argument("bin_id")
+        member.add_argument("asset_id")
+    bin_list = bin_command.add_parser("members")
+    bin_list.add_argument("bin_id")
+    bin_list.add_argument("--after")
+    bin_list.add_argument("--limit", type=int, default=50)
     search = sub.add_parser("assets-search", help="Find local assets without opening the editing journal")
     search.add_argument("--query", default="", help="Case-folded label substring or asset ID prefix")
     search.add_argument("--representation", choices=("rgbv", "vvf", "offline", "unsafe"))
@@ -834,6 +847,19 @@ def main(argv=None):
         from studio_recovery import recover
         # The original database may be damaged or gone; only its media is read.
         print(json.dumps(recover(args.project / "assets", args.checkpoint, args.target), sort_keys=True))
+        return 0
+    if args.action == "bins":
+        from studio_catalog_bins import bin_members, change_bin, list_bins
+        operation = args.bin_action
+        if operation == "list":
+            result = {"bins": list_bins(args.project)}
+        elif operation == "members":
+            result = bin_members(args.project, args.bin_id, after=args.after, limit=args.limit)
+        elif operation == "create":
+            result = change_bin(args.project, {"op": operation, "name": args.name})
+        else:
+            result = change_bin(args.project, {"op": operation, "id": args.bin_id, "asset_id": args.asset_id})
+        print(json.dumps(result, sort_keys=True))
         return 0
     if args.action == "assets-search":
         from studio_asset_search import asset_search

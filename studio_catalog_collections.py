@@ -15,7 +15,8 @@ import studio_schema
 from studio import sync_dir
 from studio_asset_search import validate_asset_filters
 
-SCHEMA_VERSION = 1
+LEGACY_SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 MAX_COLLECTIONS = 128
 MAX_NAME = 64
 DIRECTORY = ".studio-catalog"
@@ -136,10 +137,12 @@ def _connection(path, identity, write=False):
                                  uri=True, timeout=2, isolation_level=None)) as db:
         db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 32768)
         db.execute("PRAGMA trusted_schema=OFF")
+        db.execute("PRAGMA foreign_keys=ON")
         db.execute("PRAGMA synchronous=FULL" if write else "PRAGMA query_only=ON")
         db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
         try:
-            _require(db.execute("PRAGMA user_version").fetchone() == (SCHEMA_VERSION,),
+            version = db.execute("PRAGMA user_version").fetchone()[0]
+            _require(version in {LEGACY_SCHEMA_VERSION, SCHEMA_VERSION},
                      "Unsupported saved collection schema.")
             _require(db.execute("SELECT project_identity FROM meta LIMIT 2").fetchall() == [(identity,)],
                      "Saved collections belong to a different project.")

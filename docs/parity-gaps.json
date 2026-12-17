@@ -216,8 +216,8 @@
     "benchmark": "Both",
     "capability": "Multitrack mixer, automation, buses, sends, pan and fades",
     "acceptance": "Null-test unprocessed tracks and compare automated effects, stereo and multichannel exports against offline reference.",
-    "status": "open",
-    "evidence": null,
+    "status": "partial",
+    "evidence": "docs/a2-mix-experiment.md",
     "owner": "Audio engineering"
   },
   {
