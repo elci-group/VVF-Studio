@@ -4,15 +4,15 @@ import json
 import os
 from pathlib import Path
 import stat
-import struct
+from time import monotonic
 
 from studio import Project, StudioError, index, require
 from studio_audio import RATE, SAMPLE_BYTES, _spans, audio_path, frame_to_sample
+from studio_waveform_cache import merge, pcm_extrema
 
 MAX_BINS = 512
 MAX_WINDOW_BYTES = 4 * 1024**2
 READ_CHUNK = 64 * 1024
-PCM_FRAME = struct.Struct("<hh")
 
 
 class Envelope:
@@ -23,22 +23,16 @@ class Envelope:
         self.points = []
         self.peaks = [32767, -32768, 32767, -32768]
 
-    def advance(self, count, read=None):
+    def advance(self, count, peaks=None):
         while count:
             end = self.bounds[self.index + 1]
             block = min(count, end - self.cursor)
-            lo_l, hi_l, lo_r, hi_r = self.peaks
-            if read is None:
-                lo_l, hi_l = min(lo_l, 0), max(hi_l, 0)
-                lo_r, hi_r = min(lo_r, 0), max(hi_r, 0)
+            if peaks is None:
+                update = (0, 0, 0, 0)
             else:
                 block = min(block, READ_CHUNK // SAMPLE_BYTES)
-                raw = read(block * SAMPLE_BYTES)
-                require(len(raw) == block * SAMPLE_BYTES, "PCM waveform window is truncated")
-                for left, right in PCM_FRAME.iter_unpack(raw):
-                    lo_l, hi_l = min(lo_l, left), max(hi_l, left)
-                    lo_r, hi_r = min(lo_r, right), max(hi_r, right)
-            self.peaks = [lo_l, hi_l, lo_r, hi_r]
+                update = peaks(block * SAMPLE_BYTES)
+            self.peaks = list(merge(self.peaks, update))
             self.cursor += block
             count -= block
             if self.cursor == end:
@@ -53,13 +47,18 @@ def _signature(info):
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
-def timeline_waveform(project, revision, start, end, bins):
+def timeline_waveform(project, revision, start, end, bins, *, cache=None, deadline=None):
     """Report exact extrema of the locally available linked PCM; no full-asset hash."""
+    def guard():
+        require(deadline is None or monotonic() < deadline,
+                "Waveform worker busy; exact request deadline exceeded")
+    guard()
     revision, start, end = index(revision, "revision"), index(start, "start frame"), index(end, "end frame")
     require(type(bins) is int and 1 <= bins <= MAX_BINS, "waveform bins must be 1..512")
     snap = project.state()
     require(snap["revision"] == revision, "stale waveform revision")
     fmt, duration = project.validate(snap["graph"])
+    guard()
     require(fmt is not None and start < end <= duration, "waveform range is outside the timeline")
     num, den = fmt[2:]
     def sample(frame):
@@ -70,9 +69,13 @@ def timeline_waveform(project, revision, start, end, bins):
     require((hi - lo) * SAMPLE_BYTES <= MAX_WINDOW_BYTES, "waveform window exceeds 4 MiB PCM work limit")
 
     accumulator = Envelope(lo, hi, bins)
+    stats = {"hit_blocks": 0, "miss_blocks": 0}
+    if cache is not None:
+        cache.begin((str(project.root), project.project_id), revision)
     frame_at, total_read = 0, 0
     sources = {}
     for identity, source_start, source_end in _spans(snap["graph"]):
+        guard()
         next_frame = frame_at + source_end - source_start
         t0, t1 = sample(frame_at), sample(next_frame)
         frame_at = next_frame
@@ -90,6 +93,8 @@ def timeline_waveform(project, revision, start, end, bins):
                 require(pcm[2] == frame_to_sample(source.count, source.num, source.den) * SAMPLE_BYTES,
                         "PCM sidecar length does not match the Studio asset")
             sources[identity] = path, pcm
+            if cache is not None:
+                cache.observe(identity, pcm)
         path, signature = sources[identity]
         data_end = min(b, t0 + sample(source_end) - sample(source_start)) if path else a
         if a < data_end:
@@ -97,13 +102,22 @@ def timeline_waveform(project, revision, start, end, bins):
             fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
             try:
                 require(_signature(os.fstat(fd)) == signature, "PCM waveform source changed")
-                def read(size):
-                    nonlocal offset, total_read
-                    part = os.pread(fd, size, offset)
-                    offset += len(part)
+                def read(size, at):
+                    nonlocal total_read
+                    guard()
+                    part = os.pread(fd, size, at)
+                    guard()
                     total_read += len(part)
                     return part
-                accumulator.advance(data_end-a, read)
+                def peaks(size):
+                    nonlocal offset
+                    if cache is None:
+                        spans = pcm_extrema(read(size, offset), size)
+                    else:
+                        spans = cache.extrema(identity, signature, offset, size, read, guard, stats)
+                    offset += size
+                    return spans
+                accumulator.advance(data_end-a, peaks)
                 require(_signature(os.fstat(fd)) == signature, "PCM waveform source changed")
             finally:
                 os.close(fd)
@@ -115,9 +129,13 @@ def timeline_waveform(project, revision, start, end, bins):
         require(current == path and (current is None or
                 _signature(current.stat(follow_symlinks=False)) == signature), "PCM waveform source changed")
     require(project.state()["revision"] == revision, "stale waveform revision")
-    return {"schema": "vvf-studio.waveform/1", "revision": revision, "start_frame": start,
-            "end_frame": end, "sample_rate": RATE, "channels": 2, "points": accumulator.points,
-            "pcm_bytes_read": total_read, "source_validation": "window-stat-preview-not-full-hash"}
+    result = {"schema": "vvf-studio.waveform/1", "revision": revision, "start_frame": start,
+              "end_frame": end, "sample_rate": RATE, "channels": 2, "points": accumulator.points,
+              "pcm_bytes_read": total_read, "source_validation": "window-stat-preview-not-full-hash"}
+    if cache is not None:
+        result["cache"] = cache.report(stats)
+    guard()
+    return result
 
 
 def main():

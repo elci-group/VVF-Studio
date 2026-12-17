@@ -1,0 +1,46 @@
+{
+  "fixture": "60 s synthetic stereo, 48 kHz, 24 fps; timed local waveform stages only",
+  "notes": "cold is empty application cache, not an eviction of the host filesystem cache; exact PCM oracle outside timing",
+  "windows": {
+    "wide": [
+      160,
+      640,
+      320
+    ],
+    "nearby": [
+      172,
+      652,
+      307
+    ]
+  },
+  "results": {
+    "cold_cache": {
+      "median_ms": 141.052,
+      "pcm_bytes_read": 3840000,
+      "hit_blocks": 0,
+      "peak_payload_bytes": 120832,
+      "peak_retained_bytes_estimate": 163624
+    },
+    "repeat": {
+      "median_ms": 28.013,
+      "pcm_bytes_read": 71680,
+      "hit_blocks": 14720,
+      "peak_payload_bytes": 120832,
+      "peak_retained_bytes_estimate": 163624
+    },
+    "overlap": {
+      "median_ms": 32.613,
+      "pcm_bytes_read": 240384,
+      "hit_blocks": 14061,
+      "peak_payload_bytes": 123904,
+      "peak_retained_bytes_estimate": 167893
+    },
+    "pre_change_production": {
+      "median_ms": 430.808,
+      "pcm_bytes_read": 3840000,
+      "hit_blocks": 0,
+      "peak_payload_bytes": 0,
+      "peak_retained_bytes_estimate": 0
+    }
+  }
+}

@@ -147,6 +147,8 @@ class Workspace:
         self.decode_slots=threading.BoundedSemaphore(1)
         self.source_slot=threading.BoundedSemaphore(1)
         self.waveform_slot=threading.BoundedSemaphore(1)
+        from studio_waveform_cache import WaveformCache
+        self.waveform_cache=WaveformCache()
         self.gbr_enabled=gbr_preview
         self.gbr_slot=threading.BoundedSemaphore(1)
         self.gbr_proof=None
@@ -279,11 +281,14 @@ class Workspace:
         finally: self.decode_slots.release()
 
     def waveform(self, revision, start, end, bins):
+        from time import monotonic
         from studio_waveform import timeline_waveform
         require(self.waveform_slot.acquire(blocking=False), "Waveform worker busy; retry")
         try:
+            deadline=monotonic()+1.25
             with self.project() as p:
-                return timeline_waveform(p, revision, start, end, bins)
+                return timeline_waveform(p, revision, start, end, bins,
+                                         cache=self.waveform_cache,deadline=deadline)
         finally:
             self.waveform_slot.release()
 
