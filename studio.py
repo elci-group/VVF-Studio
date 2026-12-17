@@ -18,6 +18,7 @@ import sys
 import tempfile
 from dataclasses import dataclass
 import transport
+import studio_schema
 
 HEADER = struct.Struct("<4sIIIII")
 MAX_ASSET = 2 * 1024**3
@@ -144,18 +145,24 @@ class Project:
         self.db.execute("PRAGMA synchronous=FULL")
         self.db.execute("PRAGMA foreign_keys=ON")
         if create:
-            self.db.executescript("""
+            self.db.executescript(f"""
                 BEGIN IMMEDIATE;
                 CREATE TABLE meta(schema_version INTEGER NOT NULL, revision INTEGER NOT NULL, cursor INTEGER NOT NULL);
                 CREATE TABLE states(pos INTEGER PRIMARY KEY, graph TEXT NOT NULL);
                 CREATE TABLE assets(id TEXT PRIMARY KEY, label TEXT NOT NULL, width INTEGER NOT NULL,
                     height INTEGER NOT NULL, num INTEGER NOT NULL, den INTEGER NOT NULL, count INTEGER NOT NULL);
                 CREATE TABLE commands(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, request TEXT NOT NULL);
-                INSERT INTO meta VALUES(1,0,0);
-                INSERT INTO states VALUES(0,'{"clips":[]}');
+                {studio_schema.IDENTITY_DDL};
+                INSERT INTO project_identity VALUES(1,lower(hex(randomblob(16))));
+                INSERT INTO meta VALUES({studio_schema.CURRENT},0,0);
+                INSERT INTO states VALUES(0,'{{"clips":[]}}');
                 COMMIT;
             """)
-        require(self.db.execute("SELECT schema_version FROM meta").fetchone() == (1,), "unsupported project schema")
+            _, identity = studio_schema.schema_identity(self.db)
+            studio_schema.write_marker(self.root, identity)
+            sync_dir(self.root)
+        self.schema_version, self.project_id = studio_schema.schema_identity(self.db)
+        require(studio_schema.read_marker(self.root) == self.project_id, "project identity marker mismatch")
         self.validate(self.state()["graph"])
 
     def close(self):
@@ -598,6 +605,8 @@ def main(argv=None):
     restore = sub.add_parser("recover", help="Restore a checkpoint and verified media to a new project")
     restore.add_argument("checkpoint", type=Path)
     restore.add_argument("target", type=Path)
+    migrate = sub.add_parser("upgrade", help="Copy a closed V1 project to a new V2 project; preserve original for rollback")
+    migrate.add_argument("target", type=Path)
     imp = sub.add_parser("import")
     imp.add_argument("path", type=Path)
     imp.add_argument("--vvf", help="trusted path to real VVF CLI for .vvf sources")
@@ -637,6 +646,10 @@ def main(argv=None):
     preview.add_argument("path", type=Path)
     preview.add_argument("--vvf", help="trusted VVF CLI for native source playback")
     args = p.parse_args(argv)
+    if args.action == "upgrade":
+        from studio_recovery import upgrade
+        print(json.dumps(upgrade(args.project, args.target), sort_keys=True))
+        return 0
     if args.action == "checkpoints":
         from studio_recovery import auto_checkpoints
         print(json.dumps({"checkpoints": auto_checkpoints(args.project)}, sort_keys=True))

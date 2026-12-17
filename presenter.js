@@ -133,14 +133,55 @@ function drawAssets(){
    box.append(b);
  }
 }
+let timelineFocusKey=null;
+const clipFocusKey=c=>c.group+"-"+c.index;
+function clipName(c){
+ return label(c.asset)+" · V"+(c.track+1)+" · timeline frames "+c.at+"–"+(c.at+c.out-c.in-1)+
+   " · source frames "+c.in+"–"+(c.out-1)+" (inclusive)";
+}
+function setTimelineFocus(host,button){
+ if(!button)return;
+ // Keep exactly one clip in the regular Tab sequence.
+ for(const current of host.querySelectorAll("button[data-clip-row][tabindex='0']"))
+   if(current!==button)current.tabIndex=-1;
+ button.tabIndex=0;
+ timelineFocusKey=button.dataset.trackFocus;
+}
+function browseTimelineClips(event,host,button){
+ if(event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+ const key=event.key;
+ if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(key))return;
+ event.preventDefault();
+ const all=[...host.querySelectorAll("button[data-clip-row]")];
+ const row=Number(button.dataset.clipRow);
+ const start=b=>Number(b.dataset.clipStart);
+ const byStart=(a,b)=>start(a)-start(b);
+ let next;
+ if(key==="ArrowLeft"||key==="ArrowRight"||key==="Home"||key==="End"){
+   const lane=all.filter(b=>Number(b.dataset.clipRow)===row).sort(byStart);
+   const i=lane.indexOf(button);
+   next=key==="Home"?lane[0]:key==="End"?lane.at(-1):lane[i+(key==="ArrowLeft"?-1:1)];
+ }else{
+   const rows=[...new Set(all.map(b=>Number(b.dataset.clipRow)))].sort((a,b)=>b-a);
+   const target=rows[rows.indexOf(row)+(key==="ArrowUp"?-1:1)];
+   const when=start(button);
+   const distance=b=>Math.max(0,start(b)-when,when-Number(b.dataset.clipLast));
+   next=all.filter(b=>Number(b.dataset.clipRow)===target)
+      .sort((a,b)=>distance(a)-distance(b)||byStart(a,b))[0];
+ }
+ if(next&&next!==button)next.focus();
+}
 function drawTimeline(){
  const host=$("timeline_surface");if(!host)return;
  host.classList.add("timeline");host.setAttribute("aria-label","Picture and linked audio timeline");
+ host.setAttribute("role","group");
+ host.tabIndex=-1;
  const clips=ranges(), total=Math.max(1,state.frames), scroll=host.scrollTop;
  const key=JSON.stringify([state.revision,tick,choice,track,total]);
  if(host.dataset.trackKey===key)return;
  host.dataset.trackKey=key;
  const oldFocus=host.contains(document.activeElement)?document.activeElement.dataset.trackFocus:null;
+ const oldClip=oldFocus&&document.activeElement.dataset.clipRow!==undefined;
  host.replaceChildren();
  const h=(tag,klass,label)=>{const a=document.createElement(tag);a.className=klass;if(label)a.textContent=label;return a;};
  function line(row,isRuler=false){
@@ -167,11 +208,20 @@ function drawTimeline(){
    for(const c of isRuler?[]:clips.filter(q=>q.track===row)){
      const b=h("button","clip"+(row?" layer":""),label(c.asset));
      b.type="button";b.style.left=100*c.at/total+"%";b.style.width=100*(c.out-c.in)/total+"%";
-     b.setAttribute("aria-label",label(c.asset)+", frames "+c.at+" to "+(c.at+c.out-c.in));
+     const name=clipName(c);
+     b.setAttribute("aria-label",name);
+     b.setAttribute("aria-describedby","timeline_keyboard_hint");
+     b.setAttribute("aria-keyshortcuts","ArrowLeft ArrowRight ArrowUp ArrowDown Home End Enter Space");
      b.setAttribute("aria-pressed",choice?.group===c.group&&choice?.index===c.index);
-     b.dataset.trackFocus=c.group+"-"+c.index;
-     b.title=label(c.asset)+" · source "+c.in+"–"+c.out+" (exclusive)";
-     b.onclick=event=>{event.stopPropagation();pause();select(c);draw();};
+     b.dataset.trackFocus=clipFocusKey(c);
+     b.dataset.clipRow=c.track;
+     b.dataset.clipStart=c.at;
+     b.dataset.clipLast=c.at+c.out-c.in-1;
+     b.tabIndex=-1;
+     b.title=name;
+     b.onfocus=()=>setTimelineFocus(host,b);
+     b.onkeydown=event=>browseTimelineClips(event,host,b);
+     b.onclick=event=>{event.stopPropagation();pause();setTimelineFocus(host,b);select(c);tell("Selected "+name);draw();};
      lane.append(b);
    }
    if(state.frames){const p=h("div","play-line");p.style.left=100*tick/total+"%";lane.append(p);}
@@ -192,7 +242,16 @@ function drawTimeline(){
  }
  audioRow.append(audioName,audioLane);host.append(audioRow);
  host.scrollTop=scroll;
- if(oldFocus)for(const b of host.querySelectorAll("button"))if(b.dataset.trackFocus===oldFocus){b.focus({preventScroll:true});break;}
+ const buttons=[...host.querySelectorAll("button")];
+ const clipButtons=buttons.filter(b=>b.dataset.clipRow!==undefined);
+ const entry=clipButtons.find(b=>b.dataset.trackFocus===timelineFocusKey)
+   ||clipButtons.find(b=>b.getAttribute("aria-pressed")==="true")
+   ||clipButtons.find(b=>b.dataset.clipRow==="0")||clipButtons[0];
+ setTimelineFocus(host,entry);
+ if(oldFocus){
+   const restore=buttons.find(b=>b.dataset.trackFocus===oldFocus)||(oldClip?(entry||host):null);
+   restore?.focus({preventScroll:true});
+ }
 }
 async function requestMonitor(){
  const m=$("monitor_surface");
@@ -580,6 +639,8 @@ document.addEventListener("keydown",event=>{
  if(target instanceof Element&&(target.closest("input,textarea,select")||target.isContentEditable))return;
  const inSource=target instanceof Element&&!!target.closest("#source_monitor_surface");
  const key=event.key.length===1?event.key.toLowerCase():event.key;
+ // Focused clips consume plain navigation locally; other variants are not Program nudges.
+ if(target instanceof Element&&target.closest("button[data-clip-row]")&&key.startsWith("Arrow"))return;
  const commandKey=event.ctrlKey||event.metaKey;
  if(commandKey&&key==="z"&&!event.altKey&&!event.repeat){
    event.preventDefault();act(event.shiftKey?"redo":"undo");return;

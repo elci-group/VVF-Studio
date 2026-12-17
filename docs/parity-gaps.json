@@ -199,8 +199,8 @@
     "benchmark": "Both",
     "capability": "Timeline navigation, trimming feedback, waveforms, thumbnails and responsive scrub",
     "acceptance": "Replay measured interactions on long timelines; publish p50/p95 input latency, waveform and thumbnail cold/warm costs.",
-    "status": "open",
-    "evidence": null,
+    "status": "partial",
+    "evidence": "timeline_keyboard_browser_trial.py",
     "owner": "Product design"
   },
   {
@@ -353,8 +353,8 @@
     "benchmark": "Both",
     "capability": "Queued and resumable export, presets, watch folders and revision pinning",
     "acceptance": "Cancel, interrupt and resume jobs; independently validate metadata, timecode, audio and captions; never publish partial files as complete.",
-    "status": "open",
-    "evidence": null,
+    "status": "partial",
+    "evidence": "docs/delivery-queue.md",
     "owner": "Export engineering"
   },
   {

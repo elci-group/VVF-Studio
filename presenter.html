@@ -4,6 +4,7 @@
 <link rel="stylesheet" href="/presenter.css"><script src="/presenter.js" defer></script></head>
 <body><main id="viewport" aria-label="VVF Studio"><section id="scene" aria-label="Workspace"></section></main>
 <div id="alert" role="status" aria-live="polite" class="sr-only"></div>
+<p id="timeline_keyboard_hint" class="sr-only">Use Left and Right to browse clips in this track, Up and Down to change tracks, Home and End for the first and last clip, or Enter or Space to select.</p>
 <input type="file" id="file" accept=".vvf,.rgbv,.mp4,.m4v,.mov,.mkv,.webm" hidden>
 <dialog id="import_dialog"><form method="dialog">
   <p class="eyebrow">LIBRARY / LOCAL MEDIA</p>
@@ -19,6 +20,7 @@
   <dl class="shortcut-list">
     <div><dt>Source monitor</dt><dd><kbd>←</kbd>/<kbd>→</kbd> step one frame; <kbd>I</kbd>/<kbd>O</kbd> mark In/Out</dd></div>
     <div><dt>Program monitor</dt><dd><kbd>←</kbd>/<kbd>→</kbd> step one frame; <kbd>I</kbd>/<kbd>O</kbd> trim the selected clip; <kbd>Space</kbd> play/pause</dd></div>
+    <div><dt>Timeline clip</dt><dd><kbd>←</kbd>/<kbd>→</kbd> browse same track; <kbd>↑</kbd>/<kbd>↓</kbd> change track; <kbd>Home</kbd>/<kbd>End</kbd> first/last; <kbd>Enter</kbd> or <kbd>Space</kbd> select</dd></div>
     <div><dt>Across Edit</dt><dd><kbd>Shift</kbd>+<kbd>I</kbd>/<kbd>O</kbd> mark Source In/Out; <kbd>,</kbd> insert on V1; <kbd>.</kbd> overwrite on V1; <kbd>S</kbd> split</dd></div>
     <div><dt>History</dt><dd><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> undo; add <kbd>Shift</kbd> to redo</dd></div>
   </dl>

@@ -65,6 +65,17 @@ A failed checkpoint never rolls back the edit; use an explicit checkpoint
 when you need a guaranteed saved revision. To list automatic checkpoints
 without opening the live project database: `python3 studio.py ./my-edit checkpoints`.
 
+### Upgrade a legacy project without changing it
+
+Close the original V1 project, then run `python3 studio.py ./my-edit upgrade ./my-edit-v2`.
+The original is left untouched and can still be opened by the older editor.
+Keep the V2 `project.id` marker beside `assets/` in any backup. It stops
+Studio from applying a checkpoint from another project, even if both use
+identical footage. Older V1 projects remain supported without upgrading.
+
+See the [local delivery queue](docs/delivery-queue.md) for revision-pinned,
+recoverable MP4 and verified master jobs.
+
 ## Goya and 4K playback qualification
 
 On a Linux Wayland desktop, launch the editing controls with the actual Goya scene executable:

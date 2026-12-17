@@ -80,3 +80,18 @@ Exercise this impact preview against the committed project graph with
 `python edit_preflight_browser_trial.py`. Use the same `GOYA_STUDIO_BIN`
 and `CHROMIUM` settings as for the keyboard trial. To record the tested
 workspace, set `STUDIO_PREFLIGHT_SCREENSHOT` to an output path.
+
+### Browse and select timeline clips without a mouse
+
+Tab to a timeline clip, then use **Left/Right** to browse the current
+track or **Home/End** for its first or last clip. **Up/Down** moves to the
+nearest-time clip on the adjacent track that has clips. A warm outline
+shows keyboard focus; browsing alone leaves the selected clip and
+playhead untouched. Each clip exposes its track, inclusive timeline
+frames, and inclusive source frames. Press **Enter** or **Space** to
+select the focused clip and move the playhead to its start.
+
+Run `python timeline_keyboard_browser_trial.py` with the same
+`GOYA_STUDIO_BIN` and `CHROMIUM` settings as for the keyboard trial.
+Set `STUDIO_TIMELINE_KEYBOARD_SCREENSHOT` to capture focus separately from
+selection in the tested workspace.

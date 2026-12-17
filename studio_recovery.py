@@ -12,6 +12,7 @@ import time
 
 from studio import copy_bounded, flush_file, publish, require, sync_dir
 from studio_audio import MAX_BYTES as MAX_PCM
+import studio_schema
 
 DB = "project.sqlite3"
 MAX_CHECKPOINT = 512 * 1024**2
@@ -26,8 +27,8 @@ _LOG = logging.getLogger(__name__)
 
 def _check(db):
     require(db.execute("PRAGMA quick_check").fetchall() == [("ok",)], "checkpoint database integrity check failed")
-    require(db.execute("SELECT schema_version FROM meta").fetchall() == [(1,)], "unsupported checkpoint schema")
-    return db.execute("SELECT revision FROM meta").fetchone()[0]
+    version, identity = studio_schema.schema_identity(db)
+    return db.execute("SELECT revision FROM meta").fetchone()[0], version, identity
 
 
 def _publish_checkpoint(staging, target):
@@ -61,13 +62,15 @@ def checkpoint(project, target, *, byte_limit=MAX_CHECKPOINT, time_limit=30):
             project.db.backup(copied, pages=128, progress=progress, sleep=0.01)
             copied.execute("PRAGMA journal_mode=DELETE")
             copied.set_progress_handler(lambda: int(time.monotonic() >= deadline), 1000)
-            revision = _check(copied)
+            revision, version, identity = _check(copied)
             require(time.monotonic() < deadline, "checkpoint timed out")
+        require(studio_schema.read_marker(project.root) == identity, "project identity marker mismatch")
         os.chmod(staging, 0o600)
         with staging.open("rb") as file:
             os.fsync(file.fileno())
         _publish_checkpoint(staging, target)
-    return {"revision": revision, "path": str(target), "media_included": False}
+    return {"revision": revision, "path": str(target), "media_included": False,
+            "schema_version": version, "project_id": identity}
 
 
 
@@ -177,7 +180,7 @@ def _copy(path, target, cap=None):
         flush_file(dest)
 
 
-def recover(media, checkpoint_path, target):
+def recover(media, checkpoint_path, target, *, _upgrade=False):
     """Restore a checkpoint using immutable assets; never replace the source."""
     from studio import Project
 
@@ -195,7 +198,16 @@ def recover(media, checkpoint_path, target):
             snapshot = staging / DB
             _copy(Path(checkpoint_path).absolute(), snapshot, MAX_CHECKPOINT)
             with contextlib.closing(sqlite3.connect(snapshot.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
-                revision = _check(db)
+                revision, version, lineage = _check(db)
+            require(studio_schema.read_marker(media.parent) == lineage,
+                    "checkpoint belongs to a different project or identity marker is missing")
+            if _upgrade:
+                require(version == studio_schema.LEGACY, "only schema V1 projects can be upgraded")
+                with contextlib.closing(sqlite3.connect(snapshot)) as db:
+                    lineage = studio_schema.add_identity(db)
+                version = studio_schema.CURRENT
+            if lineage is not None:
+                studio_schema.write_marker(staging, lineage)
             result = Project(staging)
             try:
                 assets = result.list_assets()
@@ -217,6 +229,8 @@ def recover(media, checkpoint_path, target):
                 result.close()
             sync_dir(staging / "assets")
             os.rename(staging / "assets", target / "assets")
+            if lineage is not None:
+                os.rename(staging / studio_schema.MARKER, target / studio_schema.MARKER)
             with snapshot.open("rb") as file:
                 os.fsync(file.fileno())
             publish(snapshot, target / DB)
@@ -225,4 +239,32 @@ def recover(media, checkpoint_path, target):
     finally:
         if not published:
             shutil.rmtree(target)
-    return {"revision": revision, "path": str(target), "assets": len(assets)}
+    return {"revision": revision, "path": str(target), "assets": len(assets),
+            "schema_version": version, "project_id": lineage}
+
+
+def _closed_db_stamp(database):
+    for suffix in ("-wal", "-shm", "-journal"):
+        sidecar = database.with_name(database.name + suffix)
+        require(not sidecar.exists() and not sidecar.is_symlink(),
+                "close the source project before upgrading; SQLite journal files are still present")
+    st = database.lstat()
+    require(stat.S_ISREG(st.st_mode), "unsafe source project database")
+    return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
+
+
+def upgrade(source, target):
+    """Copy an inactive V1 source without even opening its SQLite database."""
+    source = Path(source).resolve(strict=True)
+    target = Path(target).absolute()
+    require(not target.resolve().is_relative_to(source), "upgrade destination must be outside the original project")
+    require(not target.exists() and not target.is_symlink(), "upgrade destination already exists")
+    database = source / DB
+    before = _closed_db_stamp(database)
+    with tempfile.TemporaryDirectory(dir=target.parent, prefix=".studio-upgrade-") as work:
+        staged = Path(work) / DB
+        _copy(database, staged, MAX_CHECKPOINT)
+        require(_closed_db_stamp(database) == before, "source project changed during upgrade")
+        result = recover(source / "assets", staged, target, _upgrade=True)
+    result["rollback_project"] = str(source)
+    return result

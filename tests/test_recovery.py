@@ -50,7 +50,10 @@ class RecoveryTests(unittest.TestCase):
 
     def test_restore_when_source_database_is_gone_and_reject_overwrite(self):
         checkpoint(self.project, self.save)
-        media_only = self.root / "media-only"
+        backup_root = self.root / "media-only"
+        backup_root.mkdir()
+        shutil.copy2(self.project.root / "project.id", backup_root / "project.id")
+        media_only = backup_root / "assets"
         shutil.copytree(self.project.assets, media_only)
         recover(media_only, self.save, self.target)
         with self.assertRaises(FileExistsError):
@@ -85,6 +88,7 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(run(self.project.root, "checkpoint", self.save)["revision"], 1)
         media_only = self.root / "db-lost"
         media_only.mkdir()
+        shutil.copy2(self.project.root / "project.id", media_only / "project.id")
         shutil.copytree(self.project.assets, media_only / "assets")
         self.assertEqual(run(media_only, "recover", self.save, self.target)["assets"], 1)
         self.assertEqual(run(self.target, "state"), self.project.state())
