@@ -227,3 +227,11 @@ The hosted smoke now follows split → Undo → Redo in one native window and
 requires four presentations of the same frame at increasing revisions.
 Independent checks compare decoded pixels at each step and prove neither
 older undo history nor a peer edit can be overwritten by the window.
+
+### Hosted qualification diagnostics
+
+Deliver's strict gate returns an exit code but does not include the captured
+test transcript. The hosted workflow writes the suite transcript to a
+fresh runner-local file and prints it on failure. It does not rerun tests,
+suppress failures or skip the parity gate. Keep this output separate from
+any project data and do not use it to admit a gap.

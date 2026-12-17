@@ -33,9 +33,18 @@ def verify(stage):
     binary("VVF_STUDIO_TEST_VVF")
     sys.path.insert(0, str(ROOT))
     suite = unittest.defaultTestLoader.discover(str(ROOT / "tests"))
-    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    log = os.environ.get("VVF_STUDIO_TEST_LOG")
+    if log:
+        # CI supplies a fresh private runner path; do not write inside a project.
+        with Path(log).open("x", encoding="utf-8", buffering=1) as output:
+            return run_tests(suite, output)
+    return run_tests(suite, sys.stderr)
+
+
+def run_tests(suite, output):
+    result = unittest.TextTestRunner(verbosity=2, stream=output).run(suite)
     if result.skipped or result.expectedFailures:
-        print("Studio qualification refuses skips and expected failures.", file=sys.stderr)
+        print("Studio qualification refuses skips and expected failures.", file=output)
         return 1
     return 0 if result.testsRun and result.wasSuccessful() else 1
 

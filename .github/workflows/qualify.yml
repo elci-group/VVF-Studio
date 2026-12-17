@@ -28,7 +28,17 @@ jobs:
         env:
           VVF_STUDIO_TEST_VVF: ${{ github.workspace }}/.studio-deps/target-vvf/release/vvf
           GOYA_STUDIO_BIN: ${{ github.workspace }}/.studio-deps/target-goya/release/goya-studio
-        run: deliver --spec deliver-qualification.toml --strict
+        run: |
+          diagnostics="$(mktemp -d)"
+          trap 'rm -rf -- "$diagnostics"' EXIT
+          export VVF_STUDIO_TEST_LOG="$diagnostics/native-suite.log"
+          deliver --spec deliver-qualification.toml --strict || {
+            result=$?
+            if [ -f "$VVF_STUDIO_TEST_LOG" ]; then
+              cat "$VVF_STUDIO_TEST_LOG"
+            fi
+            exit "$result"
+          }
       - name: Verify the native Program snapshot on Wayland
         env:
           VVF_STUDIO_TEST_VVF: ${{ github.workspace }}/.studio-deps/target-vvf/release/vvf
