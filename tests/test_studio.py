@@ -82,6 +82,52 @@ class StudioTests(unittest.TestCase):
         with self.assertRaises(StudioError):
             self.p.frame(4)
 
+    def test_graph_and_revision_share_a_read_snapshot(self):
+        self.add()
+        reader = Project(self.root)
+        original = self.p.state()
+        fired = False
+
+        def run_concurrent_edit(query):
+            nonlocal fired
+            if fired or not query.startswith("SELECT "):
+                return
+            fired = True
+            self.op("undo")
+            self.op("append", asset=self.a, **{"in": 2, "out": 5})
+
+        try:
+            reader.db.set_trace_callback(run_concurrent_edit)
+            got = reader.state()
+            reader.db.set_trace_callback(None)
+            self.assertTrue(fired)
+            changed = self.p.state()
+            self.assertNotEqual(original["graph"], changed["graph"])
+            self.assertIn(got, (original, changed))
+            self.assertEqual(reader.state(), changed)
+        finally:
+            reader.close()
+
+    def test_killed_writer_leaves_last_committed_revision(self):
+        self.add()
+        committed = self.p.state()
+        proc = subprocess.run(
+            [sys.executable, "-c",
+             "import os,sys; from studio import Project; p=Project(sys.argv[1]); "
+             "p.db.execute('BEGIN IMMEDIATE'); "
+             "p.db.execute('UPDATE meta SET revision=999'); "
+             "p.db.execute('DELETE FROM states'); os._exit(73)",
+             str(self.root)],
+            cwd=CLI.parent, capture_output=True, timeout=10,
+        )
+        self.assertEqual(proc.returncode, 73, proc.stderr)
+        reopened = Project(self.root)
+        try:
+            self.assertEqual(reopened.state(), committed)
+            self.assertEqual(reopened.db.execute("PRAGMA integrity_check").fetchone(), ("ok",))
+        finally:
+            reopened.close()
+
     def test_wrong_revision_and_replay(self):
         cmd = {"op":"append","asset":self.a,"in":1,"out":4}
         self.assertFalse(self.p.command(cmd,0,"A")["replayed"])

@@ -172,10 +172,15 @@ class Project:
             raise
 
     def state(self):
-        rev, cur = self.db.execute("SELECT revision,cursor FROM meta").fetchone()
-        g = self.db.execute("SELECT graph FROM states WHERE pos=?", (cur,)).fetchone()
-        require(g is not None, "missing graph revision")
-        return {"revision": rev, "cursor": cur, "graph": json.loads(g[0])}
+        # A concurrent edit can replace the same history slot after undo.
+        # Read revision, cursor and graph from one SQLite snapshot.
+        row = self.db.execute(
+            "SELECT meta.revision, meta.cursor, states.graph "
+            "FROM meta LEFT JOIN states ON states.pos=meta.cursor"
+        ).fetchone()
+        require(row is not None and row[2] is not None, "missing graph revision")
+        rev, cur, graph = row
+        return {"revision": rev, "cursor": cur, "graph": json.loads(graph)}
 
     def list_assets(self):
         return [{"id": r[0], "label": r[1], "video": Video(*r[2:]).__dict__}
