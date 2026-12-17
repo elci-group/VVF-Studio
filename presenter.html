@@ -12,4 +12,15 @@
   <label>Conventional footage rate <input id="import_fps" value="24" inputmode="decimal"></label>
   <label class="check"><input type="checkbox" id="discard_audio"> Discard audio explicitly (keep picture only)</label>
   <div class="modal-actions"><button value="cancel">Cancel</button><button value="import" class="primary">Import</button></div>
+</form></dialog>
+<dialog id="keyboard_dialog" aria-labelledby="keyboard_title"><form method="dialog">
+  <h1 id="keyboard_title">Edit keyboard shortcuts</h1>
+  <p>Tab to the Source or Program monitor to direct the next key to that monitor.</p>
+  <dl class="shortcut-list">
+    <div><dt>Source monitor</dt><dd><kbd>←</kbd>/<kbd>→</kbd> step one frame; <kbd>I</kbd>/<kbd>O</kbd> mark In/Out</dd></div>
+    <div><dt>Program monitor</dt><dd><kbd>←</kbd>/<kbd>→</kbd> step one frame; <kbd>I</kbd>/<kbd>O</kbd> trim the selected clip; <kbd>Space</kbd> play/pause</dd></div>
+    <div><dt>Across Edit</dt><dd><kbd>Shift</kbd>+<kbd>I</kbd>/<kbd>O</kbd> mark Source In/Out; <kbd>,</kbd> insert on V1; <kbd>.</kbd> overwrite on V1; <kbd>S</kbd> split</dd></div>
+    <div><dt>History</dt><dd><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> undo; add <kbd>Shift</kbd> to redo</dd></div>
+  </dl>
+  <div class="modal-actions"><button autofocus value="close">Close</button></div>
 </form></dialog></body></html>

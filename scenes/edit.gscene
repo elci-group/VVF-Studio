@@ -77,6 +77,7 @@
     @cell timeline_pane { position: (12, 593, 0); extent: (1416, 254, 0); fill: #131922 }
     @cell timeline_title { position: (28, 601, 0); extent: (141, 36, 0); fill: #EFF4FA; text: "Timeline"; text-size: 17 }
     @cell duration { position: (168, 601, 0); extent: (331, 36, 0); fill: #54E2C0; text: "0 frames"; text-size: 14 }
+    @button keyboard_help { position: (1028, 601, 0); extent: (174, 35, 0); fill: #233143; text: "Keyboard shortcuts"; text-size: 13 }
     @button undo { position: (1210, 601, 0); extent: (96, 35, 0); fill: #233143; text: "Undo"; text-size: 14 }
     @button redo { position: (1314, 601, 0); extent: (96, 35, 0); fill: #233143; text: "Redo"; text-size: 14 }
     @cell timeline_surface { position: (24, 644, 0); extent: (1392, 191, 0); fill: #0A1018 }

@@ -17,6 +17,7 @@
     ],
     "edit": [
       "monitor_surface",
+      "keyboard_help",
       "timeline_surface",
       "seek",
       "play_toggle",
@@ -67,6 +68,7 @@
     "trim_begin",
     "trim_end",
     "delete",
+    "keyboard_help",
     "undo",
     "redo",
     "track_next",

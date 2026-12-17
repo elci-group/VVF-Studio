@@ -301,6 +301,13 @@ class Project:
         return video, data
 
     def command(self, command, expected, command_id):
+        result = self._commit_command(command, expected, command_id)
+        if not result["replayed"]:
+            from studio_recovery import auto_checkpoint
+            auto_checkpoint(self, result["revision"])
+        return result
+
+    def _commit_command(self, command, expected, command_id):
         require(isinstance(command_id, str) and 0 < len(command_id) <= 128, "invalid command id")
         index(expected, "expected revision")
         require(isinstance(command, dict) and isinstance(command.get("op"), str), "invalid command")
@@ -585,6 +592,7 @@ def main(argv=None):
     sub.add_parser("init")
     sub.add_parser("state")
     sub.add_parser("assets")
+    sub.add_parser("checkpoints", help="List automatic recovery files without opening the project database")
     backup = sub.add_parser("checkpoint", help="Save a committed edit and undo history, without media")
     backup.add_argument("path", type=Path)
     restore = sub.add_parser("recover", help="Restore a checkpoint and verified media to a new project")
@@ -629,6 +637,10 @@ def main(argv=None):
     preview.add_argument("path", type=Path)
     preview.add_argument("--vvf", help="trusted VVF CLI for native source playback")
     args = p.parse_args(argv)
+    if args.action == "checkpoints":
+        from studio_recovery import auto_checkpoints
+        print(json.dumps({"checkpoints": auto_checkpoints(args.project)}, sort_keys=True))
+        return 0
     if args.action == "recover":
         from studio_recovery import recover
         # The original database may be damaged or gone; only its media is read.

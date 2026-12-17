@@ -18,7 +18,7 @@
     "capability": "Atomic saves, autosave, undo, recovery, upgrade and rollback",
     "acceptance": "Kill or exhaust disk during every write phase; reopen last committed revision; migrate and restore versioned fixture projects without losing edits.",
     "status": "partial",
-    "evidence": null,
+    "evidence": "STUDIO-CLI.md#checkpoint-and-recover-a-project",
     "owner": "Project integrity engineering"
   },
   {
@@ -116,8 +116,8 @@
     "benchmark": "Both",
     "capability": "Source and program monitors, three-point editing, insert and overwrite",
     "acceptance": "Verify explicit source/timeline ranges, track patching, overwrite vs ripple behaviour and one-step undo.",
-    "status": "open",
-    "evidence": null,
+    "status": "partial",
+    "evidence": "keyboard_browser_trial.py",
     "owner": "Editing engineering"
   },
   {
@@ -182,8 +182,8 @@
     "benchmark": "Both",
     "capability": "Workspace layouts, shortcuts, contextual help and accessibility",
     "acceptance": "Complete intake-to-delivery using keyboard alone, verify visible focus and screen-reader labels, resize without losing task context, and record authentic workflows.",
-    "status": "open",
-    "evidence": null,
+    "status": "partial",
+    "evidence": "keyboard_browser_trial.py",
     "owner": "Product design"
   },
   {

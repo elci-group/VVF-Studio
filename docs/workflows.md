@@ -45,3 +45,24 @@ python3 av_browser_trial.py
 ```
 
 It creates its own local clips, exercises the presenter over loopback, and checks MP4 delivery and the exact master. It saves evidence to `STUDIO_EVIDENCE`; it doesn't require personal footage.
+
+### Edit with the keyboard
+
+Open **Keyboard shortcuts** beside the timeline controls for the command list.
+Tab to the **Source monitor** to step source frames with the arrow keys and
+mark In or Out with **I** or **O**. Tab to the **Program monitor** to move
+the timeline playhead with the arrow keys, trim the selected clip with
+**I** or **O**, or play/pause with **Space**. **Shift+I** and **Shift+O**
+mark the source from elsewhere in Edit. The seek fields still behave like
+text inputs. Press **Escape** to close help and return to the shortcut button.
+
+This adds focus-sensitive controls to the existing editor; it does not add
+roll, slip or slide tools. To exercise the keyboard workflow through the
+local host and Chromium, install Python Playwright, build Goya Studio and run:
+
+```sh
+GOYA_STUDIO_BIN=/path/to/goya-studio CHROMIUM=/path/to/chromium python keyboard_browser_trial.py
+```
+
+Omit `CHROMIUM` to use Playwright's installed headless browser. Set
+`STUDIO_KEYBOARD_SCREENSHOT` to a path to save the tested help dialog.

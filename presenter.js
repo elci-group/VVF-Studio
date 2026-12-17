@@ -73,6 +73,7 @@ function build(){
       e.type="button";e.textContent=n.text;e.style.backgroundColor=n.fill||"#22384c";
       if(n.fill==="#54e2c0"||n.fill==="#54E2C0")e.style.color="#071b1d";
       if(n.id.startsWith("nav_")&&n.id.slice(4)===view)e.setAttribute("aria-current","page");
+      if(n.id==="keyboard_help")e.setAttribute("aria-haspopup","dialog");
       e.addEventListener("click",()=>act(n.id));
     }else if(n.kind==="input"){
       e.style.backgroundColor=n.fill||"#101c28";
@@ -96,6 +97,13 @@ function build(){
         if(n.align==="middle"||n.align==="center")e.style.justifyContent="center";
         if(n.align==="end")e.style.justifyContent="flex-end";
       }else if(n.fill)e.style.backgroundColor=n.fill;
+    }
+    if(view==="edit"&&(n.id==="source_monitor_surface"||n.id==="monitor_surface")){
+      const source=n.id==="source_monitor_surface";
+      e.tabIndex=0;
+      e.setAttribute("role","group");
+      e.setAttribute("aria-label",source?"Source monitor":"Program monitor");
+      e.setAttribute("aria-keyshortcuts",source?"ArrowLeft ArrowRight I O":"ArrowLeft ArrowRight I O Space");
     }
     scene.append(e);
   }
@@ -403,6 +411,10 @@ async function act(id){
    }).catch(e=>tell(e.message));
    return;
  }
+ if(id==="keyboard_help"){
+   if(!$("keyboard_dialog").open)$("keyboard_dialog").showModal();
+   return;
+ }
  if(pending||$(id)?.disabled)return;
  const c=selected(),t=c?c.in+tick-c.at:0, a=state.assets.find(a=>a.id===assetId);
  const ss=sourceState();
@@ -534,19 +546,26 @@ $("import_dialog").addEventListener("close",async()=>{
  }catch(e){tell(e.message);}
  finally{pending=false;draw();}
 });
+$("keyboard_dialog").addEventListener("close",()=>{$("keyboard_help")?.focus({preventScroll:true});});
 document.addEventListener("keydown",event=>{
- if($("import_dialog").open||["INPUT","TEXTAREA","SELECT"].includes(event.target.tagName))return;
+ if(event.defaultPrevented||event.isComposing||view!=="edit"||$("import_dialog").open||$("keyboard_dialog").open)return;
+ const target=event.target;
+ if(target instanceof Element&&(target.closest("input,textarea,select")||target.isContentEditable))return;
+ const inSource=target instanceof Element&&!!target.closest("#source_monitor_surface");
+ const key=event.key.length===1?event.key.toLowerCase():event.key;
  const commandKey=event.ctrlKey||event.metaKey;
- if(commandKey&&event.key.toLowerCase()==="z"&&view==="edit"){
+ if(commandKey&&key==="z"&&!event.altKey&&!event.repeat){
    event.preventDefault();act(event.shiftKey?"redo":"undo");return;
  }
- if(view!=="edit"||commandKey||event.altKey||event.repeat)return;
+ if(commandKey||event.altKey||event.repeat)return;
  if(event.shiftKey&&["i","o"].includes(event.key.toLowerCase())){
    event.preventDefault();act(event.key.toLowerCase()==="i"?"source_mark_in":"source_mark_out");return;
  }
- const keys={",":"insert_range",".":"overwrite_range",ArrowLeft:"previous",ArrowRight:"next",i:"trim_begin",o:"trim_end",s:selected()?.group==="layer"?"split_layer":"split"," ":"play_toggle"};
- if(event.key===" "&&event.target.tagName==="BUTTON")return;
- if(keys[event.key]){event.preventDefault();act(keys[event.key]);}
+ const keys={",":"insert_range",".":"overwrite_range",ArrowLeft:inSource?"source_previous":"previous",
+   ArrowRight:inSource?"source_next":"next",i:inSource?"source_mark_in":"trim_begin",
+   o:inSource?"source_mark_out":"trim_end",s:selected()?.group==="layer"?"split_layer":"split"," ":"play_toggle"};
+ if(key===" "&&(target instanceof Element&&target.closest("button,video")||inSource))return;
+ if(Object.hasOwn(keys,key)){event.preventDefault();act(keys[key]);}
 });
 (async()=>{
  try{collection=await fetchJSON("/collection");view=collection.start;await refresh();build();document.body.dataset.ready="true";}

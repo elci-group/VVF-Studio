@@ -1,7 +1,9 @@
 """Explicit Studio revision checkpoints and recovery into a new project."""
 import contextlib
+import logging
 import os
 from pathlib import Path
+import re
 import shutil
 import sqlite3
 import stat
@@ -13,6 +15,13 @@ from studio_audio import MAX_BYTES as MAX_PCM
 
 DB = "project.sqlite3"
 MAX_CHECKPOINT = 512 * 1024**2
+AUTO_BYTES = 32 * 1024**2
+AUTO_SECONDS = 0.4
+AUTO_INTERVAL = 60
+AUTO_KEEP = 3
+AUTO_DIR = ".studio-recovery"
+_AUTO_FILE = re.compile(r"auto-([0-9]{20})[.]checkpoint")
+_LOG = logging.getLogger(__name__)
 
 
 def _check(db):
@@ -31,30 +40,130 @@ def _publish_checkpoint(staging, target):
         raise
 
 
-def checkpoint(project, target):
+def checkpoint(project, target, *, byte_limit=MAX_CHECKPOINT, time_limit=30):
     """Save committed database state, including history, without copying media."""
     target = Path(target).absolute()
     require(not project.db.in_transaction, "checkpoint requires a committed transaction")
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + time_limit
+
+    page_size = project.db.execute("PRAGMA page_size").fetchone()[0]
+    pages = project.db.execute("PRAGMA page_count").fetchone()[0]
+    require(pages * page_size <= byte_limit, "checkpoint exceeds size limit")
 
     def progress(_status, _remaining, total):
         require(time.monotonic() < deadline, "checkpoint timed out")
-        require(total * page_size <= MAX_CHECKPOINT, "checkpoint exceeds size limit")
+        require(total * page_size <= byte_limit, "checkpoint exceeds size limit")
 
     # SQLite's online backup includes the committed WAL, unlike a raw file copy.
     with tempfile.TemporaryDirectory(dir=target.parent, prefix=".studio-backup-") as work:
         staging = Path(work) / DB
         with contextlib.closing(sqlite3.connect(staging, timeout=1)) as copied:
-            page_size = project.db.execute("PRAGMA page_size").fetchone()[0]
             project.db.backup(copied, pages=128, progress=progress, sleep=0.01)
             copied.execute("PRAGMA journal_mode=DELETE")
+            copied.set_progress_handler(lambda: int(time.monotonic() >= deadline), 1000)
             revision = _check(copied)
+            require(time.monotonic() < deadline, "checkpoint timed out")
         os.chmod(staging, 0o600)
         with staging.open("rb") as file:
             os.fsync(file.fileno())
         _publish_checkpoint(staging, target)
     return {"revision": revision, "path": str(target), "media_included": False}
 
+
+
+def _managed(directory):
+    """Newest revision first; ignore all files outside the reserved naming scheme."""
+    if not directory.exists() and not directory.is_symlink():
+        return []
+    require(stat.S_ISDIR(directory.lstat().st_mode), "automatic checkpoint path is unsafe")
+    rows = []
+    for path in directory.iterdir():
+        name = _AUTO_FILE.fullmatch(path.name)
+        if name:
+            try:
+                file = path.lstat()
+            except FileNotFoundError:
+                # A concurrent editor can prune an old file during listing.
+                continue
+            if stat.S_ISREG(file.st_mode):
+                rows.append((int(name[1]), file.st_mtime, path))
+    return sorted(rows, reverse=True)
+
+
+def auto_checkpoints(root):
+    """List metadata without opening even a missing or corrupted project database."""
+    return [
+        {"revision": revision, "path": str(path), "media_included": False}
+        for revision, _, path in _managed(Path(root).absolute() / AUTO_DIR)
+    ]
+
+
+def _prune(directory, rows):
+    expired = rows[AUTO_KEEP:]
+    for _, _, path in expired:
+        path.unlink()
+    if expired:
+        sync_dir(directory)
+
+
+def auto_checkpoint(project, revision):
+    """Best-effort safety copy; never change the outcome of an already committed edit."""
+    # Do not keep probing disk after each edit in a long-lived editor session.
+    now = time.monotonic()
+    if now < getattr(project, "_auto_checkpoint_after", 0):
+        return
+    project._auto_checkpoint_after = now + min(5, AUTO_INTERVAL)
+    try:
+        # POSIX-only host feature; no opportunistic lockless fallback.
+        import fcntl
+
+        directory = project.root / AUTO_DIR
+        try:
+            directory.mkdir(mode=0o700)
+        except FileExistsError:
+            pass
+        else:
+            sync_dir(project.root)
+        require(stat.S_ISDIR(directory.lstat().st_mode), "automatic checkpoint path is unsafe")
+        fd = os.open(directory / ".lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+        with os.fdopen(fd, "rb") as lock:
+            require(stat.S_ISREG(os.fstat(lock.fileno()).st_mode), "automatic checkpoint lock is unsafe")
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return
+            # Remove only recognised Studio staging artifacts, never arbitrary
+            # contents placed inside a similarly named directory.
+            for path in directory.glob(".studio-auto-stage-*"):
+                if not stat.S_ISDIR(path.lstat().st_mode):
+                    continue
+                entries = sorted(path.iterdir())
+                if all(
+                    entry.name in {DB, DB + "-journal", DB + "-wal", DB + "-shm"}
+                    and stat.S_ISREG(entry.lstat().st_mode)
+                    for entry in entries
+                ):
+                    for entry in entries:
+                        entry.unlink()
+                    path.rmdir()
+            previous = _managed(directory)
+            # If earlier cleanup failed, don't publish another file until it works.
+            _prune(directory, previous)
+            if previous:
+                latest, written, _ = previous[0]
+                age = time.time() - written
+                if latest >= revision or 0 <= age < AUTO_INTERVAL:
+                    return
+            with tempfile.TemporaryDirectory(dir=directory, prefix=".studio-auto-stage-") as work:
+                staged = Path(work) / DB
+                receipt = checkpoint(project, staged, byte_limit=AUTO_BYTES, time_limit=AUTO_SECONDS)
+                name = "auto-{:020d}.checkpoint".format(receipt["revision"])
+                _publish_checkpoint(staged, directory / name)
+            _prune(directory, _managed(directory))
+            project._auto_checkpoint_after = now + AUTO_INTERVAL
+    except (ImportError, OSError, ValueError, sqlite3.Error) as error:
+        # Warnings are separate from the editor/CLI success response.
+        _LOG.warning("Automatic Studio checkpoint maintenance failed: %s", error)
 
 def _copy(path, target, cap=None):
     # Reject symlinks, pipes, devices and sparse reads above existing asset bounds.

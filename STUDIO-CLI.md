@@ -59,7 +59,11 @@ is gone, provided the checkpoint and matching media remain. Studio verifies
 the media and writes only to a new directory; an existing destination is
 never overwritten. If a hard interruption leaves an incomplete recovery
 directory without `project.sqlite3`, use a fresh destination on retry.
-These commands are explicit; they do not enable automatic backups.
+On Linux, Studio also attempts a lightweight automatic checkpoint after an
+edit commits. It keeps the latest three, no more than one per minute.
+A failed checkpoint never rolls back the edit; use an explicit checkpoint
+when you need a guaranteed saved revision. To list automatic checkpoints
+without opening the live project database: `python3 studio.py ./my-edit checkpoints`.
 
 ## Goya and 4K playback qualification
 
